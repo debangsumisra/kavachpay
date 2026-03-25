@@ -1,0 +1,23 @@
+# Test file for the CALC interpreter
+
+# Variable assignments
+$x := 10
+$y := 3
+
+# Operator precedence: result = 10 + (3 * 2) = 16
+$result := $x + $y * 2
+
+# Print numeric result
+>> $result
+
+# String variable
+$name := "Sitare"
+>> $name
+
+# Conditional: 16 > 15 is true
+? $result > 15 =>
+>> "Pass"
+
+# Loop: print "Looping" 3 times
+@ 3 =>
+>> "Looping"
