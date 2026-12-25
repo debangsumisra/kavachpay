@@ -1,0 +1,679 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>KavachPay — Customer App (demo)</title>
+<style>
+  :root { --ink:#16203a; --muted:#6b7485; --line:#e4e8f0; --brand:#1e4fd8; --ok:#1f8a4c; --warn:#d9531e; --bad:#c0262d; --amber:#b7791f; --tp:#6b3fd1; }
+  * { box-sizing: border-box; }
+  body { margin:0; font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans Devanagari",sans-serif; background:#dfe4ee; color:var(--ink);
+         display:flex; gap:24px; justify-content:center; align-items:flex-start; padding:24px; flex-wrap:wrap; }
+  /* ---- demo panel ---- */
+  .panel { width:300px; background:#fff; border-radius:12px; padding:16px; border:1px solid var(--line); }
+  .panel h2 { font-size:12px; text-transform:uppercase; letter-spacing:.05em; color:var(--muted); margin:14px 0 8px; }
+  .panel h2:first-child { margin-top:0; }
+  .panel label { display:block; font-size:12px; color:var(--muted); margin:8px 0 3px; }
+  .panel select, .panel input[type=number] { width:100%; padding:6px 8px; border:1px solid var(--line); border-radius:6px; font:inherit; }
+  .chk { display:flex; gap:6px; align-items:center; font-size:13px; color:var(--ink) !important; }
+  .preset { display:block; width:100%; text-align:left; margin-bottom:6px; padding:7px 10px; border:1px solid var(--line); border-radius:7px; background:#fff; font:inherit; cursor:pointer; }
+  .preset:hover { border-color:var(--brand); }
+  .preset.s::before { content:"⚠ "; color:var(--bad); } .preset.g::before { content:"✓ "; color:var(--ok); } .preset.t::before { content:"👪 "; }
+  .langs button { padding:5px 12px; border:1px solid var(--line); background:#fff; border-radius:6px; cursor:pointer; font:inherit; }
+  .langs button.on { background:var(--brand); color:#fff; border-color:var(--brand); }
+  .note { font-size:12px; color:var(--muted); margin-top:10px; }
+  a { color:var(--brand); }
+  /* ---- phones ---- */
+  .device { display:flex; flex-direction:column; align-items:center; gap:8px; }
+  .device-label { font-size:12px; font-weight:600; color:#4a5470; text-transform:uppercase; letter-spacing:.05em; }
+  .phone { width:390px; height:800px; background:#111; border-radius:44px; padding:12px; box-shadow:0 20px 50px rgba(20,30,60,.25); }
+  .phone.tp-phone { background:#2a1d4d; }
+  .screen { width:100%; height:100%; background:#f6f7fb; border-radius:34px; overflow:hidden; display:flex; flex-direction:column; position:relative; }
+  .status { height:30px; display:flex; justify-content:space-between; align-items:center; padding:0 22px; font-size:12px; font-weight:600; }
+  .callbar { background:#1f8a4c; color:#fff; font-size:12px; padding:5px 14px; display:none; align-items:center; gap:8px; }
+  .callbar.on { display:flex; animation:pulse 1.6s infinite; }
+  @keyframes pulse { 50% { background:#25a35a; } }
+  .content { flex:1; overflow:auto; padding:16px 18px 20px; }
+  .appbar { display:flex; align-items:center; gap:10px; margin-bottom:16px; }
+  .appbar .grow { flex:1; }
+  .logo { width:34px; height:34px; border-radius:10px; background:var(--brand); color:#fff; display:grid; place-items:center; font-weight:700; }
+  .logo.tp { background:var(--tp); }
+  .chipbtn { border:1px solid var(--line); background:#fff; border-radius:999px; padding:6px 12px; font:inherit; font-size:13px; cursor:pointer; }
+  .card { background:#fff; border:1px solid var(--line); border-radius:14px; padding:14px; margin-bottom:12px; }
+  .field { margin-top:12px; } .field:first-child { margin-top:0; }
+  .field label { display:block; font-size:12px; color:var(--muted); margin-bottom:4px; }
+  .field select, .field input { width:100%; padding:10px; border:1px solid var(--line); border-radius:10px; font:inherit; background:#fff; }
+  .amount { font-size:26px; font-weight:650; }
+  .btn { display:block; width:100%; padding:13px; border-radius:12px; border:0; font:inherit; font-weight:650; cursor:pointer; margin-top:10px; }
+  .btn.primary { background:var(--brand); color:#fff; }
+  .btn.safe { background:var(--ok); color:#fff; }
+  .btn.danger { background:var(--bad); color:#fff; }
+  .btn.purple { background:var(--tp); color:#fff; }
+  .btn.ghost { background:transparent; color:var(--muted); border:1px solid var(--line); }
+  .btn:disabled { opacity:.45; cursor:not-allowed; }
+  .btnrow { display:flex; gap:8px; } .btnrow .btn { flex:1; }
+  .center { text-align:center; }
+  .icon { font-size:54px; margin:18px 0 6px; }
+  .big { font-size:28px; font-weight:700; }
+  .muted { color:var(--muted); }
+  .small { font-size:12px; }
+  .banner { margin:-16px -18px 14px; padding:18px; color:#fff; }
+  .banner.hold { background:linear-gradient(135deg,#d9531e,#b8401a); }
+  .banner.block { background:linear-gradient(135deg,#c0262d,#8f1b20); }
+  .banner.step { background:linear-gradient(135deg,#b7791f,#946112); }
+  .banner.tp { background:linear-gradient(135deg,#6b3fd1,#4c2a9e); }
+  .banner h3 { margin:6px 0 0; font-size:19px; line-height:1.3; }
+  .banner .tag { font-size:12px; opacity:.9; text-transform:uppercase; letter-spacing:.05em; }
+  .tips { margin:8px 0 0; padding-left:18px; } .tips li { margin:4px 0; }
+  .q { border-top:1px solid var(--line); padding:10px 0; }
+  .q:first-of-type { border-top:0; }
+  .yn { display:flex; gap:8px; margin-top:6px; }
+  .yn button { flex:1; padding:8px; border-radius:9px; border:1px solid var(--line); background:#fff; font:inherit; cursor:pointer; }
+  .yn button.sel-yes { background:var(--bad); color:#fff; border-color:var(--bad); }
+  .yn button.sel-no { background:#e8f5ee; border-color:var(--ok); color:var(--ok); font-weight:600; }
+  .redflag { background:#fdecec; color:var(--bad); border-radius:10px; padding:10px; font-weight:600; margin-top:10px; }
+  .timer { font-variant-numeric:tabular-nums; text-align:center; color:var(--muted); margin-top:10px; }
+  .help { background:#fff4e5; border:1px solid #f3d6a8; border-radius:12px; padding:12px; margin-top:12px; }
+  .help a { display:inline-block; margin-top:6px; margin-right:10px; font-weight:600; }
+  .tpbox { background:#f1ecfd; border:1px solid #d9cdf7; border-radius:12px; padding:10px 12px; margin-bottom:12px; display:flex; gap:10px; align-items:center; }
+  .pill { display:inline-block; padding:2px 9px; border-radius:999px; font-size:11px; font-weight:700; color:#fff; background:var(--muted); white-space:nowrap; }
+  .pill.PENDING { background:var(--amber); } .pill.APPROVED, .pill.ACTIVE { background:var(--ok); } .pill.DECLINED, .pill.EXPIRED { background:var(--bad); }
+  .pill.INVITED, .pill.ACTIVATING, .pill.REMOVAL_PENDING { background:var(--tp); }
+  .fp { width:92px; height:92px; border-radius:50%; border:3px solid var(--brand); margin:18px auto; display:grid; place-items:center; font-size:44px; cursor:pointer; background:#fff; }
+  .fp.scan { animation:scan 1s ease-in-out; }
+  @keyframes scan { 50% { transform:scale(.92); background:#e6edff; } }
+  .spinner { width:46px; height:46px; border:4px solid #dfe5f5; border-top-color:var(--brand); border-radius:50%; margin:120px auto 16px; animation:spin .8s linear infinite; }
+  .spinner.inline { margin:18px auto; border-top-color:var(--tp); }
+  @keyframes spin { to { transform:rotate(360deg); } }
+  .err { color:var(--bad); font-size:13px; margin-top:8px; }
+  /* trusted person app */
+  .item { border-radius:14px; padding:14px; margin-bottom:12px; background:#fff; border:1px solid var(--line); }
+  .item.req { border:2px solid var(--amber); }
+  .item.alert { border:2px solid var(--bad); background:#fff6f6; }
+  .item.notice { border:1px solid #c9d6f5; background:#f3f6ff; }
+  .item h4 { margin:0 0 6px; font-size:15px; line-height:1.35; }
+  .tags { display:flex; gap:6px; flex-wrap:wrap; margin:6px 0; }
+  .tagc { font-size:11px; padding:2px 8px; border-radius:6px; background:#f1f3f8; color:#3d465c; }
+  .tagc.r { background:#fdecec; color:var(--bad); font-weight:600; }
+  .callfirst { background:#fff4e5; border-radius:10px; padding:8px 10px; font-size:13px; margin:8px 0; }
+  .hist { display:flex; justify-content:space-between; gap:8px; font-size:12px; padding:8px 0; border-top:1px solid var(--line); }
+</style>
+</head>
+<body>
+
+<aside class="panel">
+  <h2>Demo controls</h2>
+  <label>Logged-in customer</label><select id="cust"></select>
+  <h2>Try a scenario</h2>
+  <div id="presets"></div>
+  <h2>Context (simulated phone signals)</h2>
+  <label>Hour of day</label><input type="number" id="hour" min="0" max="23" value="14">
+  <label class="chk"><input type="checkbox" id="newDev"> Logged in on a new / unknown device</label>
+  <label class="chk"><input type="checkbox" id="onCall"> Phone / video call in progress</label>
+  <h2>Language</h2>
+  <div class="langs"><button id="lang-en" class="on" onclick="setLang('en')">English</button> <button id="lang-hi" onclick="setLang('hi')">हिन्दी</button></div>
+  <p class="note" id="timings"></p>
+  <p class="note">Watch decisions land live in the <a href="/" target="_blank">analyst dashboard</a>.</p>
+</aside>
+
+<div class="device">
+  <div class="device-label">Customer's phone</div>
+  <div class="phone"><div class="screen">
+    <div class="status"><span id="clock">14:05</span><span>📶 🔋</span></div>
+    <div class="callbar" id="callbar">📞 <span data-t="onCall"></span> · <span data-t="unknownNumber"></span> · <span>04:12</span></div>
+    <div class="content" id="view"></div>
+  </div></div>
+</div>
+
+<div class="device">
+  <div class="device-label" id="tpLabel">Trusted person's phone</div>
+  <div class="phone tp-phone"><div class="screen">
+    <div class="status"><span>🔔</span><span>📶 🔋</span></div>
+    <div class="content" id="tpView"></div>
+  </div></div>
+</div>
+
+<script>
+const T = {
+  en: { hello:"Hi", payTo:"Pay to", savedPayees:"Saved payees", newPayees:"New payee", amount:"Amount (₹)", note:"Note (optional)",
+    pay:"Pay securely", checking:"Checking this payment for your safety…", success:"Payment successful", ref:"Ref",
+    done:"Done", confirmIt:"Confirm it's you", fingerprint:"Touch to confirm with fingerprint", cancel:"Cancel",
+    answer:"Please answer honestly — the bank will never blame you:",
+    yes:"Yes", no:"No", cancelRec:"Cancel payment (recommended)", continueAnyway:"I understand the risk — continue",
+    waitFor:"You can continue in", redFlag:"You answered “yes” to a scam warning sign. This payment cannot continue.",
+    blocked:"Payment blocked", blockedSafe:"Your money is safe — nothing was sent.",
+    scamConfirmed:"Thank you for answering honestly. This is a scam. We have stopped the payment and reported the receiving account.",
+    cancelled:"Payment cancelled", call1930:"📞 Call 1930", report:"Report online ↗", home:"Back to home",
+    onCall:"Call in progress", unknownNumber:"Unknown number", whatToDo:"What to do now",
+    releasedNote:"Released after the safety check.", answerAll:"Answer every question to continue.",
+    safetyCheck:"Extra check", tagHold:"Safety hold", tagBlock:"Blocked for your protection", to:"to",
+    safety:"🛡 Safety", back:"← Back", tpTitle:"Trusted Person",
+    tpExplain:"Your trusted person must approve risky payments and any payment above your limit. Choose family you trust. Police, bank staff or any “officer” will never ask to become your trusted person.",
+    tpName:"Name", tpRelation:"Relation", tpPhone:"Mobile number", tpLimit:"Ask them for payments above (₹)", tpInvite:"Send invitation",
+    tpInvited:"Waiting for {name} to accept on their phone.", tpActivating:"{name} will start protecting you in {s}s.",
+    tpActive:"Protecting you", tpLimitShow:"Approval needed above", tpRemove:"Remove trusted person",
+    tpRemovalPending:"Removal takes effect in {s}s. {name} has been told.",
+    tpAsked:"We've also asked {name} ({rel}) to approve this payment.",
+    st_PENDING:"Waiting", st_APPROVED:"Approved", st_DECLINED:"Declined", st_EXPIRED:"No response", st_CANCELLED:"Cancelled",
+    st_INVITED:"Invited", st_ACTIVATING:"Activating", st_ACTIVE:"Active", st_REMOVAL_PENDING:"Removal pending",
+    waitingTP:"Waiting for {name} to approve", waitingTPBody:"We've sent them the payment details. If they don't respond in time, the payment will not be sent.",
+    expiresIn:"Request expires in", cancelPayment:"Cancel payment",
+    blockedByTP:"{name} declined this payment.", blockedByTPBody:"They may have spotted something you didn't. Please talk to them before trying again.",
+    expired:"No approval received in time", approvedBy:"Approved by {name}",
+    // trusted person's app
+    tpApp:"KavachPay Family", tpPhoneOf:"{name}'s phone · trusted person", noTP:"No trusted person set up yet. In the customer app tap “🛡 Safety”.",
+    inviteTitle:"{cust} wants you as their Trusted Person",
+    inviteBody:"You'll be asked to approve their risky or large payments, and alerted if a scam is blocked. Only accept if you know this person.",
+    accept:"Accept", decline:"Decline", activatingIn:"You'll start protecting {cust} in {s}s.", protecting:"You are protecting {cust}",
+    approveReq:"{cust} wants to send {amt} to {payee}",
+    callFirst:"📞 Call {cust} on the number you already have — not a number from a message — before you decide.",
+    approve:"✅ Approve", declineStop:"⛔ Decline — stop payment", whyFlagged:"Why KavachPay flagged it",
+    newPayeeTag:"New payee", accountAge:"Account {d} days old", riskTag:"Risk {s}/100",
+    alertTitle:"Urgent: we blocked a payment by {cust}", alertBody:"{amt} to {payee}. Please call {cust} now.",
+
+    stopAll:"⛔ Stop all payments", stopConfirmTitle:"Stop all payments now?",
+    stopP1:"Every payment from your account is blocked immediately.", stopP2:"Payments waiting for a safety check are cancelled.",
+    stopP3:"Money can still come in. EMI / SIP auto-debits continue.", stopP4:"Turning payments back on takes time and can't be done during a call.",
+    stopYes:"⛔ Yes, stop all payments", stoppedTitle:"All payments are stopped", stoppedBy:"Stopped by {who} at {time}.",
+    moneyIn:"Money can still come into your account.", turnOn:"Turn payments back on", reenablePending:"Payments turn back on in {s}s.",
+    keepStopped:"🛑 Keep payments stopped", notSent:"This payment was not sent — all payments from your account are stopped.",
+    autoStopped:"We've also stopped all payments from your account, because someone else may have your login.",
+    cancelledN:"{n} waiting payment(s) were cancelled.", mandateNote:"Auto-debit (mandate) — runs even when payments are stopped.",
+    mandateBtn:"Monthly EMI auto-debit (still runs)",
+    ch_app:"you (in the app)", ch_sms:"an SMS to the bank", ch_ivr:"a call to the bank", ch_branch:"the branch",
+    ch_trusted_person:"your trusted person", ch_bank_auto:"KavachPay (possible account takeover)",
+    tpStopCust:"⛔ Stop {cust}'s payments", tpCustStopped:"{cust}'s payments are stopped.", tpCustActive:"{cust}'s payments are on.",
+    vetoTitle:"{cust} wants to turn payments back on", turnsOnIn:"Turns back on in", tpStopConfirm:"Stop all payments from {cust}'s account now?",
+    history:"History", payment:"Payment", nothingYet:"No requests yet. You'll be notified here." },
+  hi: { hello:"नमस्ते", payTo:"किसे भुगतान करें", savedPayees:"सेव किए गए प्राप्तकर्ता", newPayees:"नया प्राप्तकर्ता", amount:"राशि (₹)",
+    note:"नोट (वैकल्पिक)", pay:"सुरक्षित भुगतान करें", checking:"आपकी सुरक्षा के लिए इस भुगतान की जाँच हो रही है…",
+    success:"भुगतान सफल", ref:"संदर्भ", done:"ठीक है", confirmIt:"पुष्टि करें कि यह आप ही हैं",
+    fingerprint:"फ़िंगरप्रिंट से पुष्टि करने के लिए छुएँ", cancel:"रद्द करें",
+    answer:"कृपया सच-सच जवाब दें — बैंक आपको दोष नहीं देगा:", yes:"हाँ", no:"नहीं",
+    cancelRec:"भुगतान रद्द करें (सुझाया गया)", continueAnyway:"मैं जोखिम समझता/समझती हूँ — जारी रखें",
+    waitFor:"आप इसके बाद जारी रख सकते हैं:", redFlag:"आपने स्कैम के एक संकेत पर “हाँ” कहा है। यह भुगतान आगे नहीं बढ़ सकता।",
+    blocked:"भुगतान रोक दिया गया", blockedSafe:"आपका पैसा सुरक्षित है — कुछ भी नहीं भेजा गया।",
+    scamConfirmed:"सच बताने के लिए धन्यवाद। यह एक स्कैम है। हमने भुगतान रोक दिया है और पैसे पाने वाले खाते की रिपोर्ट कर दी है।",
+    cancelled:"भुगतान रद्द किया गया", call1930:"📞 1930 पर कॉल करें", report:"ऑनलाइन शिकायत करें ↗", home:"होम पर वापस जाएँ",
+    onCall:"कॉल चल रही है", unknownNumber:"अज्ञात नंबर", whatToDo:"अब क्या करें",
+    releasedNote:"सुरक्षा जाँच के बाद भेजा गया।", answerAll:"जारी रखने के लिए सभी सवालों के जवाब दें।",
+    safetyCheck:"अतिरिक्त जाँच", tagHold:"सुरक्षा रोक", tagBlock:"आपकी सुरक्षा के लिए रोका गया", to:"को",
+    safety:"🛡 सुरक्षा", back:"← वापस", tpTitle:"ट्रस्टेड पर्सन",
+    tpExplain:"आपके ट्रस्टेड पर्सन को जोखिम वाले भुगतान और आपकी सीमा से ऊपर के हर भुगतान को मंज़ूरी देनी होगी। परिवार के किसी भरोसेमंद सदस्य को चुनें। पुलिस, बैंक कर्मचारी या कोई “अधिकारी” कभी भी आपका ट्रस्टेड पर्सन बनने को नहीं कहेगा।",
+    tpName:"नाम", tpRelation:"रिश्ता", tpPhone:"मोबाइल नंबर", tpLimit:"इस राशि से ऊपर के भुगतान पर उनसे पूछें (₹)", tpInvite:"आमंत्रण भेजें",
+    tpInvited:"{name} के फ़ोन पर स्वीकार करने का इंतज़ार है।", tpActivating:"{name} {s} सेकंड में आपकी सुरक्षा शुरू करेंगे।",
+    tpActive:"आपकी सुरक्षा कर रहे हैं", tpLimitShow:"इससे ऊपर मंज़ूरी ज़रूरी", tpRemove:"ट्रस्टेड पर्सन हटाएँ",
+    tpRemovalPending:"{s} सेकंड में हटाया जाएगा। {name} को सूचित कर दिया गया है।",
+    tpAsked:"हमने {name} ({rel}) से भी इस भुगतान को मंज़ूरी देने के लिए कहा है।",
+    st_PENDING:"इंतज़ार", st_APPROVED:"मंज़ूर", st_DECLINED:"मना किया", st_EXPIRED:"कोई जवाब नहीं", st_CANCELLED:"रद्द",
+    st_INVITED:"आमंत्रित", st_ACTIVATING:"शुरू हो रहा है", st_ACTIVE:"सक्रिय", st_REMOVAL_PENDING:"हटाया जा रहा है",
+    waitingTP:"{name} की मंज़ूरी का इंतज़ार", waitingTPBody:"हमने उन्हें भुगतान की जानकारी भेज दी है। अगर वे समय पर जवाब नहीं देते, तो भुगतान नहीं भेजा जाएगा।",
+    expiresIn:"अनुरोध की समय-सीमा", cancelPayment:"भुगतान रद्द करें",
+    blockedByTP:"{name} ने इस भुगतान को मना कर दिया।", blockedByTPBody:"हो सकता है उन्होंने कुछ ऐसा देखा हो जो आपने नहीं देखा। दोबारा कोशिश करने से पहले उनसे बात करें।",
+    expired:"समय पर मंज़ूरी नहीं मिली", approvedBy:"{name} ने मंज़ूरी दी",
+    tpApp:"KavachPay परिवार", tpPhoneOf:"{name} का फ़ोन · ट्रस्टेड पर्सन", noTP:"अभी कोई ट्रस्टेड पर्सन नहीं है। ग्राहक ऐप में “🛡 सुरक्षा” दबाएँ।",
+    inviteTitle:"{cust} आपको अपना ट्रस्टेड पर्सन बनाना चाहते हैं",
+    inviteBody:"आपसे उनके जोखिम वाले या बड़े भुगतानों को मंज़ूरी देने के लिए कहा जाएगा, और स्कैम रोके जाने पर आपको सूचना मिलेगी। तभी स्वीकार करें जब आप इन्हें जानते हों।",
+    accept:"स्वीकार करें", decline:"मना करें", activatingIn:"आप {s} सेकंड में {cust} की सुरक्षा शुरू करेंगे।", protecting:"आप {cust} की सुरक्षा कर रहे हैं",
+    approveReq:"{cust} {payee} को {amt} भेजना चाहते हैं",
+    callFirst:"📞 फ़ैसला लेने से पहले {cust} को उसी नंबर पर कॉल करें जो आपके पास पहले से है — किसी मैसेज वाले नंबर पर नहीं।",
+    approve:"✅ मंज़ूरी दें", declineStop:"⛔ मना करें — भुगतान रोकें", whyFlagged:"KavachPay ने इसे क्यों रोका",
+    newPayeeTag:"नया प्राप्तकर्ता", accountAge:"खाता {d} दिन पुराना", riskTag:"जोखिम {s}/100",
+    alertTitle:"ज़रूरी: हमने {cust} का एक भुगतान रोका", alertBody:"{payee} को {amt}। कृपया अभी {cust} को कॉल करें।",
+
+    stopAll:"⛔ सभी भुगतान रोकें", stopConfirmTitle:"अभी सभी भुगतान रोकें?",
+    stopP1:"आपके खाते से हर भुगतान तुरंत रुक जाएगा।", stopP2:"सुरक्षा जाँच के लिए रुके भुगतान रद्द हो जाएँगे।",
+    stopP3:"खाते में पैसा आता रहेगा। EMI / SIP ऑटो-डेबिट चलते रहेंगे।", stopP4:"भुगतान फिर से चालू करने में समय लगता है और यह कॉल के दौरान नहीं हो सकता।",
+    stopYes:"⛔ हाँ, सभी भुगतान रोकें", stoppedTitle:"सभी भुगतान रुके हुए हैं", stoppedBy:"{time} पर {who} द्वारा रोका गया।",
+    moneyIn:"आपके खाते में पैसा आता रहेगा।", turnOn:"भुगतान फिर से चालू करें", reenablePending:"{s} सेकंड में भुगतान फिर से चालू होंगे।",
+    keepStopped:"🛑 भुगतान रुके रहने दें", notSent:"यह भुगतान नहीं भेजा गया — आपके खाते से सभी भुगतान रुके हुए हैं।",
+    autoStopped:"हमने आपके खाते से सभी भुगतान भी रोक दिए हैं, क्योंकि हो सकता है किसी और के पास आपकी लॉग-इन जानकारी हो।",
+    cancelledN:"{n} रुके हुए भुगतान रद्द किए गए।", mandateNote:"ऑटो-डेबिट (मैंडेट) — भुगतान रुके होने पर भी चलता है।",
+    mandateBtn:"मासिक EMI ऑटो-डेबिट (चलता रहेगा)",
+    ch_app:"आप (ऐप में)", ch_sms:"बैंक को SMS", ch_ivr:"बैंक को कॉल", ch_branch:"शाखा",
+    ch_trusted_person:"आपके ट्रस्टेड पर्सन", ch_bank_auto:"KavachPay (संभावित अकाउंट टेकओवर)",
+    tpStopCust:"⛔ {cust} के भुगतान रोकें", tpCustStopped:"{cust} के भुगतान रुके हुए हैं।", tpCustActive:"{cust} के भुगतान चालू हैं।",
+    vetoTitle:"{cust} भुगतान फिर से चालू करना चाहते हैं", turnsOnIn:"फिर से चालू होने में", tpStopConfirm:"{cust} के खाते से सभी भुगतान अभी रोकें?",
+    history:"इतिहास", payment:"भुगतान", nothingYet:"अभी कोई अनुरोध नहीं। आपको यहीं सूचना मिलेगी।" },
+};
+let lang = "en", customers = [], benefs = [], relations = [], current = null, txn = null, answers = {}, timer = null, poller = null;
+let lastScreen = "pay", lastData = {}, tpCache = "", cfg = {};
+const $ = id => document.getElementById(id);
+const t = (k, vars = {}) => (T[lang][k] ?? T.en[k] ?? k).replace(/\{(\w+)\}/g, (_, v) => vars[v] ?? "");
+const inr = n => "₹" + Math.round(n).toLocaleString("en-IN");
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const first = name => esc(String(name).split(" ")[0]);
+const pill = s => `<span class="pill ${s}">${t("st_" + s) || s}</span>`;
+
+async function api(path, opts = {}) {
+  const r = await fetch(path, { headers: { "Content-Type": "application/json" }, ...opts });
+  const body = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(typeof body.detail === "string" ? body.detail : JSON.stringify(body.detail || r.statusText));
+  return body;
+}
+const post = (path, body = {}) => api(path, { method: "POST", body: JSON.stringify(body) });
+const deviceCtx = () => ({ on_call: $("onCall").checked, device_id: $("newDev").checked ? "dev-new-phone-" + current.id : null });
+
+function setLang(l) {
+  lang = l; $("lang-en").classList.toggle("on", l === "en"); $("lang-hi").classList.toggle("on", l === "hi");
+  document.documentElement.lang = l;
+  document.querySelectorAll("[data-t]").forEach(e => e.textContent = t(e.dataset.t));
+  tpCache = ""; render(lastScreen, lastData); renderTP();
+}
+
+async function loadData() {
+  [customers, benefs] = await Promise.all([api("/api/customers"), api("/api/beneficiaries")]);
+  const keep = $("cust").value;
+  $("cust").innerHTML = customers.filter(c => c.kind === "retail")
+    .map(c => `<option value="${c.id}">${esc(c.name)} — usual ${inr(c.avg_amount)}</option>`).join("");
+  if (keep) $("cust").value = keep;
+  current = customers.find(c => c.id === $("cust").value);
+}
+
+const PRESETS = [
+  { cls: "t", label: "Quick setup: add “Meera” as trusted person (limit ₹10,000)", run: quickTP },
+  { cls: "g", label: "Normal: pay the grocer", run: async c => fill(savedPayee(c), c.avg_amount, 11, false, false) },
+  { cls: "g", label: "Genuine: buy a used bike from a stranger", run: async c => fill(ordinaryNew(c), c.avg_amount * 10, 17, false, false) },
+  { cls: "s", label: "Investment / task scam payee", run: async c => fill((await post("/api/demo/fresh_mule")).id, c.avg_amount * 1.5, 19, false, false) },
+  { cls: "s", label: "Fake CBI officer on video call (digital arrest)", run: async c => fill(muleFor(c), c.avg_amount * 60, 13, false, true) },
+  { cls: "s", label: "Fake KYC app stole login — 2 AM, new phone", run: async c => fill(muleFor(c), c.avg_amount * 15, 2, true, false) },
+  { cls: "t", label: "Customer sends SMS “STOP” to the bank", run: async c => { await post(`/api/customers/${c.id}/stop`, { channel: "sms" }); render("pay"); } },
+  { cls: "g", label: "Auto-debit: monthly EMI (mandate)", run: async c => { await loadData(); mandatePay(); } },
+];
+const savedPayee = c => { const m = benefs.filter(b => c.known_beneficiaries.includes(b.id) && b.kind === "merchant"); return (m[0] || benefs.find(b => c.known_beneficiaries.includes(b.id))).id; };
+const ordinaryNew = c => benefs.find(b => b.kind === "personal" && !c.known_beneficiaries.includes(b.id) && b.account_age_days > 1000).id;
+const muleFor = c => (benefs.find(b => b.kind === "mule" && !b.flagged && !c.known_beneficiaries.includes(b.id)) || benefs.find(b => b.kind === "mule")).id;
+
+async function quickTP(c) {
+  try {
+    $("onCall").checked = false; $("newDev").checked = false; syncCall();
+    const tp = await post(`/api/customers/${c.id}/trusted_person`, { name: "Meera Sharma", relation: "Daughter", phone: "9876543210", threshold_amount: 10000, on_call: false });
+    await post(`/api/trusted/${tp.id}/invite`, { accept: true });
+    render("settings");
+  } catch (e) { alert(e.message); }
+}
+
+async function fill(benefId, amount, hour, newDev, onCall) {
+  await loadData();
+  $("hour").value = hour; $("newDev").checked = newDev; $("onCall").checked = onCall; syncCall();
+  render("pay", { benefId, amount: Math.round(amount) });
+}
+
+function syncCall() { $("callbar").classList.toggle("on", $("onCall").checked); }
+
+function stopPolling() { clearInterval(timer); clearInterval(poller); }
+
+/* ====================== customer screens ====================== */
+async function render(screen, data = {}) {
+  lastScreen = screen; lastData = data;
+  stopPolling();
+  const v = $("view"), c = current;
+  $("clock").textContent = String($("hour").value).padStart(2, "0") + ":05";
+  if (screen === "pay") {
+    const opt = b => `<option value="${b.id}">${esc(b.name)} · ${esc(b.bank)}</option>`;
+    const saved = benefs.filter(b => c.known_beneficiaries.includes(b.id));
+    const others = benefs.filter(b => !c.known_beneficiaries.includes(b.id));
+    const keep = data.benefId || $("payee")?.value;
+    const keepAmt = data.amount || $("amt")?.value;
+    const stop = await api(`/api/customers/${c.id}/stop`);
+    if (lastScreen !== "pay") return;
+    renderedStop = stop.state;
+    poller = setInterval(checkStop, 1500);
+    const appbar = `<div class="appbar"><div class="logo">K</div><div class="grow"><div class="muted small">KavachPay Bank</div><b>${t("hello")}, ${first(c.name)}</b></div>
+        <button class="chipbtn" onclick="render('settings')">${t("safety")}</button></div>`;
+    if (stop.stopped) {
+      const when = new Date(stop.since * 1000).toLocaleTimeString(lang === "hi" ? "hi-IN" : "en-IN", { hour: "2-digit", minute: "2-digit" });
+      v.innerHTML = appbar + `
+        <div class="banner block" style="margin-top:0"><div class="tag">⛔ Stop Switch</div><h3>${t("stoppedTitle")}</h3></div>
+        ${data.notSent ? `<div class="redflag">${t("notSent")}</div>` : ""}
+        <div class="card"><p style="margin-top:0">${t("stoppedBy", { who: t("ch_" + stop.channel), time: when })}</p>
+          <p>💰 ${t("moneyIn")}</p>
+          ${stop.state === "REENABLE_PENDING"
+            ? `<p id="reenableMsg"><b>${t("reenablePending", { s: stop.reenable_in })}</b></p>
+               <button class="btn danger" onclick="stopNow()">${t("keepStopped")}</button>`
+            : `<button class="btn ghost" onclick="reenable()">${t("turnOn")}</button>`}
+          <div id="err" class="err"></div></div>
+        <button class="btn ghost" onclick="mandatePay()">🔁 ${t("mandateBtn")}</button>`;
+      return;
+    }
+    v.innerHTML = appbar + `
+      <div class="card">
+        <div class="field"><label>${t("payTo")}</label>
+          <select id="payee"><optgroup label="${t("savedPayees")}">${saved.map(opt).join("")}</optgroup>
+          <optgroup label="${t("newPayees")}">${others.map(opt).join("")}</optgroup></select></div>
+        <div class="field"><label>${t("amount")}</label>
+          <input id="amt" class="amount" type="number" min="1" value="${keepAmt || Math.round(c.avg_amount)}"></div>
+        <div class="field"><label>${t("note")}</label><input id="memo" placeholder="—"></div>
+        <button class="btn primary" onclick="pay()">🔒 ${t("pay")}</button>
+        <div id="err" class="err"></div>
+      </div><div id="tpMini"></div>
+      <button class="btn" style="background:#fff;color:var(--bad);border:2px solid var(--bad)" onclick="render('stopConfirm')">${t("stopAll")}</button>`;
+    if (keep) $("payee").value = keep;
+    const tp = await api(`/api/customers/${c.id}/trusted_person`);
+    if (tp && lastScreen === "pay") $("tpMini").innerHTML = `<div class="tpbox">👪 <div class="grow small"><b>${t("tpTitle")}:</b> ${esc(tp.name)} (${esc(tp.relation)})</div>${pill(tp.status)}</div>`;
+  } else if (screen === "stopConfirm") {
+    v.innerHTML = `<div class="appbar"><button class="chipbtn" onclick="render('pay')">${t("back")}</button></div>
+      <div class="center"><div class="icon">⛔</div><div class="big" style="font-size:22px">${t("stopConfirmTitle")}</div></div>
+      <div class="card"><ul class="tips">${[1, 2, 3, 4].map(i => `<li>${t("stopP" + i)}</li>`).join("")}</ul></div>
+      <button class="btn danger" onclick="stopNow()">${t("stopYes")}</button>
+      <button class="btn ghost" onclick="render('pay')">${t("cancel")}</button><div id="err" class="err"></div>`;
+  } else if (screen === "stoppedDone") {
+    v.innerHTML = `<div class="center"><div class="icon">🛑</div><div class="big" style="font-size:22px">${t("stoppedTitle")}</div>
+      <p>${t("moneyIn")}</p>${data.cancelled ? `<p class="muted">${t("cancelledN", { n: data.cancelled })}</p>` : ""}</div>
+      <button class="btn primary" onclick="render('pay')">${t("done")}</button>`;
+  } else if (screen === "checking") {
+    v.innerHTML = `<div class="spinner"></div><p class="center muted">${t("checking")}</p>`;
+  } else if (screen === "success") {
+    v.innerHTML = `<div class="center"><div class="icon">✅</div><div class="muted">${t("success")}</div>
+      <div class="big">${inr(txn.amount)}</div><p>${toLine()}</p>
+      ${data.released ? `<p class="muted">${t("releasedNote")}</p>` : ""}
+      ${data.mandate ? `<p class="muted">🔁 ${t("mandateNote")}</p>` : ""}
+      ${data.approvedBy ? `<p class="muted">👪 ${t("approvedBy", { name: esc(data.approvedBy) })}</p>` : ""}
+      <p class="muted small">${t("ref")}: KVP${String(txn.id).padStart(8, "0")}</p></div>
+      <button class="btn primary" onclick="render('pay')">${t("done")}</button>`;
+  } else if (screen === "stepup") {
+    const w = txn.warning[lang];
+    v.innerHTML = `<div class="banner step"><div class="tag">${t("safetyCheck")}</div><h3>${esc(w.title)}</h3></div>
+      <p>${esc(w.body)}</p>${tipsHtml(w)}
+      <div class="card center"><b>${t("confirmIt")}</b><div class="muted">${inr(txn.amount)} ${toLine()}</div>
+        <div class="fp" id="fp" onclick="stepUp(true)">👆</div><div class="muted small">${t("fingerprint")}</div></div>
+      <button class="btn ghost" onclick="stepUp(false)">${t("cancel")}</button>`;
+  } else if (screen === "hold") {
+    const w = txn.warning[lang];
+    const qs = txn.warning.questions.map(q => `
+      <div class="q"><div>${esc(q[lang])}</div><div class="yn">
+        <button id="${q.id}-yes" class="${answers[q.id] === true ? "sel-yes" : ""}" onclick="ans('${q.id}', true)">${t("yes")}</button>
+        <button id="${q.id}-no" class="${answers[q.id] === false ? "sel-no" : ""}" onclick="ans('${q.id}', false)">${t("no")}</button></div></div>`).join("");
+    v.innerHTML = `<div class="banner hold"><div class="tag">⏸ ${t("tagHold")} · ${inr(txn.amount)}</div><h3>${esc(w.title)}</h3></div>
+      <div id="tpHold"></div>
+      <p>${esc(w.body)}</p>${tipsHtml(w)}
+      <div class="card"><b style="font-size:13px">${t("answer")}</b>${qs}</div>
+      <div id="flag"></div>
+      <button class="btn safe" onclick="respond('cancel')">🛡 ${t("cancelRec")}</button>
+      <button class="btn ghost" id="proceed" onclick="respond('proceed')" disabled>${t("continueAnyway")}</button>
+      <div class="timer" id="timer"></div><div id="err" class="err"></div>`;
+    tick(); timer = setInterval(tick, 500);
+    if (txn.trusted_approval) { showTpHold(txn.trusted_approval); poller = setInterval(pollTxn, 1500); }
+  } else if (screen === "waitingTP") {
+    const a = txn.trusted_approval || {};
+    v.innerHTML = `<div class="banner tp"><div class="tag">👪 ${t("tpTitle")} · ${inr(txn.amount)}</div><h3>${t("waitingTP", { name: esc(a.tp_name) })}</h3></div>
+      <div class="spinner inline"></div>
+      <p>${t("waitingTPBody")}</p>
+      <div class="timer" id="expiry"></div>
+      <button class="btn ghost" onclick="cancelWaiting()">${t("cancelPayment")}</button>`;
+    poller = setInterval(pollTxn, 1500); pollTxn();
+  } else if (screen === "blocked") {
+    const w = txn.warning?.[lang];
+    if (data.byTP) {
+      v.innerHTML = `<div class="banner block"><div class="tag">⛔ ${t("tagBlock")}</div><h3>${t("blockedByTP", { name: esc(data.byTP) })}</h3></div>
+        <p><b>${t("blockedSafe")}</b></p><p>${t("blockedByTPBody")}</p>${helpHtml()}
+        <button class="btn primary" onclick="render('pay')">${t("home")}</button>`;
+    } else {
+      v.innerHTML = `<div class="banner block"><div class="tag">⛔ ${t("tagBlock")}</div><h3>${data.confirmed ? t("blocked") : esc(w.title)}</h3></div>
+        <p><b>${data.confirmed ? t("scamConfirmed") : t("blockedSafe")}</b></p>
+        ${txn.stop_switch?.stopped ? `<div class="redflag">🛑 ${t("autoStopped")}</div>`
+          : `<button class="btn danger" onclick="render('stopConfirm')">${t("stopAll")}</button>`}
+        ${data.confirmed ? `<p><b>${esc(w.title)}</b></p>` : ""}<p>${esc(w.body)}</p>${tipsHtml(w)}${helpHtml()}
+        <button class="btn primary" onclick="render('pay')">${t("home")}</button>`;
+    }
+  } else if (screen === "cancelled") {
+    v.innerHTML = `<div class="center"><div class="icon">🛡</div><div class="big" style="font-size:22px">${data.expired ? t("expired") : t("cancelled")}</div>
+      <p>${t("blockedSafe")}</p></div>${helpHtml()}<button class="btn primary" onclick="render('pay')">${t("home")}</button>`;
+  } else if (screen === "settings") {
+    renderSettings(true);
+    poller = setInterval(() => renderSettings(false), 1500);
+  }
+}
+
+let settingsCache = "";
+async function renderSettings(force) {
+  const tp = await api(`/api/customers/${current.id}/trusted_person`);
+  if (lastScreen !== "settings") return;
+  const key = JSON.stringify(tp) + lang;
+  if (!force && (key === settingsCache || !tp && settingsCache.startsWith("null"))) return;  // don't wipe a half-filled form
+  settingsCache = key;
+  const head = `<div class="appbar"><button class="chipbtn" onclick="render('pay')">${t("back")}</button><div class="grow"></div></div>
+    <div class="banner tp" style="margin-top:0"><div class="tag">👪 ${t("tpTitle")}</div><h3>${t("tpTitle")}</h3></div>
+    <p class="small">${t("tpExplain")}</p>`;
+  let body;
+  if (!tp) {
+    body = `<div class="card">
+      <div class="field"><label>${t("tpName")}</label><input id="tpName" value="Meera Sharma"></div>
+      <div class="field"><label>${t("tpRelation")}</label><select id="tpRel">${relations.map(r => `<option ${r === "Daughter" ? "selected" : ""}>${r}</option>`).join("")}</select></div>
+      <div class="field"><label>${t("tpPhone")}</label><input id="tpPhone" value="9876543210" maxlength="10"></div>
+      <div class="field"><label>${t("tpLimit")}</label><input id="tpLimit" type="number" value="50000" min="1000"></div>
+      <button class="btn purple" onclick="registerTP()">${t("tpInvite")}</button><div id="err" class="err"></div></div>`;
+  } else {
+    const s = tp.seconds_until_change;
+    const msg = tp.status === "INVITED" ? t("tpInvited", { name: esc(tp.name) })
+      : tp.status === "ACTIVATING" ? t("tpActivating", { name: esc(tp.name), s })
+      : tp.status === "REMOVAL_PENDING" ? t("tpRemovalPending", { name: esc(tp.name), s }) : t("tpActive");
+    body = `<div class="card"><div style="display:flex;justify-content:space-between;align-items:center"><b style="font-size:16px">${esc(tp.name)}</b>${pill(tp.status)}</div>
+      <div class="muted">${esc(tp.relation)} · ${esc(tp.phone_masked)}</div>
+      <div style="margin-top:8px">${t("tpLimitShow")}: <b>${inr(tp.threshold_amount)}</b></div>
+      <p class="small">${msg}</p>
+      ${tp.status !== "REMOVAL_PENDING" ? `<button class="btn ghost" onclick="removeTP()">${t("tpRemove")}</button>` : ""}
+      <div id="err" class="err"></div></div>`;
+  }
+  $("view").innerHTML = head + body;
+}
+
+async function registerTP() {
+  try {
+    await post(`/api/customers/${current.id}/trusted_person`, { name: $("tpName").value, relation: $("tpRel").value,
+      phone: $("tpPhone").value, threshold_amount: +$("tpLimit").value, ...deviceCtx() });
+    renderSettings(true);
+  } catch (e) { $("err").textContent = e.message; }
+}
+
+async function removeTP() {
+  try { await post(`/api/customers/${current.id}/trusted_person/remove`, deviceCtx()); renderSettings(true); }
+  catch (e) { $("err").textContent = e.message; }
+}
+
+const toLine = () => lang === "hi" ? `${esc(txn.beneficiary_name)} ${t("to")}` : `${t("to")} ${esc(txn.beneficiary_name)}`;
+const tipsHtml = w => `<div class="card"><b style="font-size:13px">${t("whatToDo")}</b><ul class="tips">${w.tips.map(x => `<li>${esc(x)}</li>`).join("")}</ul></div>`;
+const helpHtml = () => `<div class="help">${esc(txn.warning ? txn.warning.helpline[lang] : "")}<br>
+  <a href="tel:1930">${t("call1930")}</a><a href="https://cybercrime.gov.in" target="_blank" rel="noopener">${t("report")}</a></div>`;
+
+function showTpHold(a) {
+  const el = $("tpHold"); if (!el || !a) return;
+  el.innerHTML = `<div class="tpbox">👪 <div class="grow small">${t("tpAsked", { name: esc(a.tp_name), rel: esc(a.tp_relation) })}</div>${pill(a.status)}</div>`;
+}
+
+const DONE = { COMPLETED: 1, RELEASED_AFTER_WARNING: 1 };
+async function pollTxn() {
+  const cur = await api(`/api/transactions/${txn.id}`);
+  const a = cur.trusted_approval;
+  if (a) txn.trusted_approval = a;
+  if (cur.status === "BLOCKED_BY_TRUSTED_PERSON") return render("blocked", { byTP: a?.tp_name });
+  if (cur.status === "EXPIRED_NO_APPROVAL") return render("cancelled", { expired: true });
+  if (cur.status === "CANCELLED_BY_CUSTOMER") return render("cancelled");
+  if (DONE[cur.status]) return render("success", { released: cur.decision === "HOLD", approvedBy: a?.status === "APPROVED" ? a.tp_name : null });
+  if (lastScreen === "hold") showTpHold(a);
+  if (lastScreen === "waitingTP" && a?.expires_in != null)
+    $("expiry").textContent = `${t("expiresIn")} ${Math.floor(a.expires_in / 60)}:${String(a.expires_in % 60).padStart(2, "0")}`;
+}
+
+/* ---- stop switch ---- */
+let renderedStop = null;
+async function checkStop() {
+  const s = await api(`/api/customers/${current.id}/stop`);
+  if (lastScreen !== "pay") return;
+  if (s.state !== renderedStop) return render("pay");
+  if (s.state === "REENABLE_PENDING" && $("reenableMsg")) $("reenableMsg").innerHTML = `<b>${t("reenablePending", { s: s.reenable_in })}</b>`;
+}
+async function stopNow() {
+  try {
+    const r = await post(`/api/customers/${current.id}/stop`, { channel: "app" });
+    render("stoppedDone", { cancelled: r.cancelled_payments.length });
+  } catch (e) { $("err").textContent = e.message; }
+}
+async function reenable() {
+  try { await post(`/api/customers/${current.id}/stop/reenable`, deviceCtx()); render("pay"); }
+  catch (e) { $("err").textContent = e.message; }
+}
+async function mandatePay() {
+  const c = current, payee = savedPayee(c), amount = Math.round(c.avg_amount * 2);
+  const res = await post("/api/score", { customer_id: c.id, beneficiary_id: payee, amount, hour: 9, is_mandate: true, scenario: "mandate" });
+  txn = { ...res, amount, beneficiary_name: benefs.find(b => b.id === payee).name };
+  if (res.decision === "ALLOW") render("success", { mandate: true }); else routeByStatus(res);
+}
+
+function routeByStatus(res) {
+  if (res.decision === "STOPPED") return render("pay", { notSent: true });
+  if (res.status === "AWAITING_TRUSTED_PERSON") return render("waitingTP");
+  return render({ ALLOW: "success", STEP_UP: "stepup", HOLD: "hold", BLOCK: "blocked" }[res.decision]);
+}
+
+async function pay() {
+  const body = { customer_id: current.id, beneficiary_id: $("payee").value, amount: +$("amt").value,
+    hour: +$("hour").value, on_call: $("onCall").checked, scenario: "customer_app" };
+  if ($("newDev").checked) body.device_id = "dev-new-phone-" + current.id;
+  render("checking");
+  try {
+    const [res] = await Promise.all([post("/api/score", body), new Promise(r => setTimeout(r, 900))]);
+    const b = benefs.find(x => x.id === body.beneficiary_id);
+    txn = { ...res, amount: body.amount, beneficiary_name: b.name, holdEnds: Date.now() + (res.hold_seconds_remaining || 0) * 1000 };
+    answers = {};
+    routeByStatus(res);
+    loadData();
+  } catch (e) { await render("pay"); $("err").textContent = e.message; }
+}
+
+async function stepUp(passed) {
+  if (passed) { $("fp").classList.add("scan"); await new Promise(r => setTimeout(r, 1000)); }
+  const r = await post(`/api/transactions/${txn.id}/step_up`, { passed });
+  if (r.trusted_approval) txn.trusted_approval = r.trusted_approval;
+  render(r.status === "COMPLETED" ? "success" : r.status === "AWAITING_TRUSTED_PERSON" ? "waitingTP" : "cancelled");
+}
+
+async function cancelWaiting() {
+  try { await post(`/api/transactions/${txn.id}/cancel`); render("cancelled"); } catch (e) { pollTxn(); }
+}
+
+function ans(id, val) {
+  answers[id] = val;
+  $(`${id}-yes`).className = val ? "sel-yes" : ""; $(`${id}-no`).className = val ? "" : "sel-no";
+  tick();
+}
+
+function tick() {
+  if (!$("proceed")) return;
+  const left = Math.max(0, Math.ceil((txn.holdEnds - Date.now()) / 1000));
+  const anyYes = Object.values(answers).includes(true);
+  const allAnswered = txn.warning.questions.every(q => q.id in answers);
+  $("flag").innerHTML = anyYes ? `<div class="redflag">⚠ ${t("redFlag")}</div>` : "";
+  $("proceed").disabled = anyYes || !allAnswered || left > 0;
+  $("timer").textContent = anyYes ? "" : left > 0 ? `${t("waitFor")} 0:${String(left).padStart(2, "0")}` : (allAnswered ? "" : t("answerAll"));
+}
+
+async function respond(action) {
+  try {
+    const r = await post(`/api/transactions/${txn.id}/customer_response`, { action, answers });
+    if (r.trusted_approval) txn.trusted_approval = r.trusted_approval;
+    if (r.status === "BLOCKED_SCAM_CONFIRMED") render("blocked", { confirmed: true });
+    else if (r.status === "CANCELLED_BY_CUSTOMER") render("cancelled");
+    else if (r.status === "AWAITING_TRUSTED_PERSON") render("waitingTP");
+    else render("success", { released: true, approvedBy: txn.trusted_approval?.status === "APPROVED" ? txn.trusted_approval.tp_name : null });
+  } catch (e) { $("err").textContent = e.message; pollTxn(); }
+}
+
+/* ====================== trusted person's phone ====================== */
+async function renderTP() {
+  const tp = current && await api(`/api/customers/${current.id}/trusted_person`);
+  const inbox = tp ? await api(`/api/trusted/${tp.id}/inbox`) : null;
+  const stop = tp ? await api(`/api/customers/${tp.customer_id}/stop`) : null;
+  if (stop) delete stop.events;
+  tpStopState = stop;
+  const key = JSON.stringify([tp, inbox, stop, lang]);
+  if (key === tpCache) return;
+  tpCache = key;
+  const v = $("tpView");
+  $("tpLabel").textContent = tp ? t("tpPhoneOf", { name: tp.name }) : "Trusted person's phone";
+  const head = `<div class="appbar"><div class="logo tp">👪</div><div class="grow"><div class="muted small">${t("tpApp")}</div>
+    <b>${tp ? esc(tp.name) : "—"}</b></div>${tp ? pill(tp.status) : ""}</div>`;
+  if (!tp) { v.innerHTML = head + `<p class="muted center" style="margin-top:80px">${t("noTP")}</p>`; return; }
+  const cust = first(tp.customer_name);
+  if (tp.status === "INVITED") {
+    v.innerHTML = head + `<div class="item req"><h4>${t("inviteTitle", { cust: esc(tp.customer_name) })}</h4>
+      <p class="small">${t("inviteBody")}</p>
+      <div class="muted small">${t("tpRelation")}: ${esc(tp.relation)} · ${t("tpLimitShow")}: ${inr(tp.threshold_amount)}</div>
+      <div class="btnrow"><button class="btn purple" onclick="tpInvite(${tp.id}, true)">${t("accept")}</button>
+      <button class="btn ghost" onclick="tpInvite(${tp.id}, false)">${t("decline")}</button></div></div>`;
+    return;
+  }
+  const status = tp.status === "ACTIVATING" ? t("activatingIn", { cust, s: tp.seconds_until_change }) : t("protecting", { cust });
+  const items = inbox.items;
+  const live = items.filter(i => i.kind === "ALERT" || i.kind === "NOTICE" || i.status === "PENDING");
+  const past = items.filter(i => i.kind === "APPROVAL" && i.status !== "PENDING");
+  const stopCard = tp.protecting ? `<div class="item ${stop.stopped ? "alert" : ""}">
+      <b>${stop.stopped ? "🛑 " + t("tpCustStopped", { cust }) : "✅ " + t("tpCustActive", { cust })}</b>
+      ${stop.stopped ? "" : `<button class="btn danger" onclick="tpStop(${tp.id})">${t("tpStopCust", { cust })}</button>`}</div>` : "";
+  v.innerHTML = head + `<p class="small muted">${status}</p>` + stopCard +
+    (live.length ? live.map(i => tpItem(i, tp)).join("") : `<p class="muted center" style="margin:40px 0">${t("nothingYet")}</p>`) +
+    (past.length ? `<div class="card"><b class="small">${t("history")}</b>${past.map(i => `
+      <div class="hist"><span>${inr(i.summary.amount)} → ${esc(i.summary.beneficiary_name)}</span>
+      <span>${pill(i.status)} <span class="muted">${t("payment")}: ${esc((i.payment_status || "").replaceAll("_", " ").toLowerCase())}</span></span></div>`).join("")}</div>` : "");
+}
+
+function tpItem(i, tp) {
+  const s = i.summary || {}, cust = first(tp.customer_name);
+  if (i.kind === "NOTICE") return `<div class="item notice">ℹ️ ${esc(s[lang])}</div>`;
+  if (i.kind === "ALERT") return `<div class="item alert"><h4>🚨 ${t("alertTitle", { cust })}</h4>
+      ${s.warning_title ? `<p><b>${esc(s.warning_title[lang])}</b></p>` : ""}
+      <p class="small">${t("alertBody", { amt: inr(s.amount), payee: esc(s.beneficiary_name), cust })}</p>
+      <a class="btn danger center" style="text-decoration:none" href="tel:0000000000">📞 ${cust}</a>
+      ${tp.protecting && !tpStopState?.stopped ? `<button class="btn ghost" style="color:var(--bad);border-color:var(--bad)" onclick="tpStop(${tp.id})">${t("tpStopCust", { cust })}</button>` : ""}</div>`;
+  if (i.kind === "STOP_VETO") return `<div class="item req" style="border-color:var(--tp)"><h4>🔓 ${t("vetoTitle", { cust })}</h4>
+      <p class="small">${esc(s[lang])}</p>
+      <button class="btn purple" onclick="tpKeepStopped(${i.id}, '${i.token}')">${t("keepStopped")}</button>
+      <div class="timer small">${t("turnsOnIn")} ${i.expires_in ?? ""}s</div></div>`;
+  const mins = i.expires_in != null ? `${Math.floor(i.expires_in / 60)}:${String(i.expires_in % 60).padStart(2, "0")}` : "";
+  return `<div class="item req"><h4>${t("approveReq", { cust, amt: inr(s.amount), payee: esc(s.beneficiary_name) })}</h4>
+    <div class="tags">${s.is_new_beneficiary ? `<span class="tagc r">${t("newPayeeTag")}</span>` : ""}
+      <span class="tagc ${s.beneficiary_age_days < 90 ? "r" : ""}">${t("accountAge", { d: s.beneficiary_age_days })}</span>
+      <span class="tagc ${s.score >= 60 ? "r" : ""}">${t("riskTag", { s: s.score })}</span><span class="tagc">${esc(s.beneficiary_bank)}</span></div>
+    ${s.warning_title ? `<p style="margin:6px 0"><b>${esc(s.warning_title[lang])}</b></p>` : ""}
+    ${s.reasons?.length ? `<div class="small muted">${t("whyFlagged")}:</div><ul class="tips small">${s.reasons.map(r => `<li>${esc(r)}</li>`).join("")}</ul>` : ""}
+    <div class="callfirst">${t("callFirst", { cust })}</div>
+    <div class="btnrow"><button class="btn safe" onclick="tpDecide(${i.id}, '${i.token}', true)">${t("approve")}</button></div>
+    <button class="btn danger" onclick="tpDecide(${i.id}, '${i.token}', false)">${t("declineStop")}</button>
+    <div class="timer small">${t("expiresIn")} ${mins}</div></div>`;
+}
+
+let tpStopState = null;
+async function tpStop(tpId) {
+  if (!confirm(t("tpStopConfirm", { cust: current.name }))) return;
+  try { await post(`/api/trusted/${tpId}/stop_customer`); } catch (e) { alert(e.message); }
+  tpCache = ""; renderTP();
+}
+async function tpKeepStopped(id, token) {
+  try { await post(`/api/approvals/${id}/keep_stopped`, { token }); } catch (e) { alert(e.message); }
+  tpCache = ""; renderTP();
+}
+async function tpInvite(id, accept) { await post(`/api/trusted/${id}/invite`, { accept }); tpCache = ""; renderTP(); }
+async function tpDecide(id, token, approve) {
+  try { await post(`/api/approvals/${id}/decide`, { token, approve }); } catch (e) { alert(e.message); }
+  tpCache = ""; renderTP();
+}
+
+/* ====================== boot ====================== */
+async function init() {
+  await loadData();
+  relations = await api("/api/relations");
+  cfg = await api("/api/model");
+  $("timings").innerHTML = `Demo timings (a real bank would use hours/days): cooling-off <b>${cfg.cooling_off_seconds}s</b>,
+    trusted person activates after <b>${cfg.tp_activation_seconds}s</b>, removal takes <b>${cfg.tp_removal_delay_seconds}s</b>,
+    approval request expires after <b>${cfg.tp_approval_ttl_seconds}s</b>.`;
+  $("presets").innerHTML = PRESETS.map((p, i) => `<button class="preset ${p.cls}" onclick="PRESETS[${i}].run(current)">${esc(p.label)}</button>`).join("");
+  $("cust").onchange = () => { current = customers.find(c => c.id === $("cust").value); tpCache = ""; render("pay"); renderTP(); };
+  $("onCall").onchange = syncCall;
+  $("hour").onchange = () => lastScreen === "pay" && render("pay");
+  setLang("en");
+  setInterval(renderTP, 1500);
+}
+init();
+</script>
+</body>
+</html>

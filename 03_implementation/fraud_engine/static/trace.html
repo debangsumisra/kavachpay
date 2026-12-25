@@ -1,0 +1,324 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>KavachPay — Cross-bank Mule Trace</title>
+<style>
+  :root { --bg:#f4f6fa; --card:#fff; --ink:#1b2333; --muted:#6b7485; --line:#e3e7ef; --held:#d9531e; --frozen:#1e4fd8; --exit:#6b7485; --bad:#c0262d; --ok:#1f8a4c; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; background:var(--bg); color:var(--ink); }
+  header { background:#12204a; color:#fff; padding:14px 24px; display:flex; align-items:center; gap:14px; flex-wrap:wrap; }
+  header h1 { font-size:18px; margin:0; font-weight:650; }
+  header span { color:#b9c4e6; font-size:13px; }
+  header .spacer { flex:1; }
+  header a { color:#fff; font-size:13px; }
+  .tiles { display:grid; grid-template-columns:repeat(7,1fr); gap:12px; padding:16px 24px 0; }
+  .tile { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:10px 14px; }
+  .tile .label { color:var(--muted); font-size:12px; }
+  .tile .value { font-size:21px; font-weight:650; font-variant-numeric:tabular-nums; }
+  .tile .sub { font-size:11px; color:var(--muted); }
+  main { display:grid; grid-template-columns:300px 1fr 350px; gap:16px; padding:16px 24px 24px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:14px 16px; }
+  .card h2 { font-size:12px; text-transform:uppercase; letter-spacing:.04em; color:var(--muted); margin:0 0 10px; font-weight:600; }
+  .tabs { display:flex; gap:4px; margin-bottom:10px; }
+  .tabs button { flex:1; padding:6px; border:1px solid var(--line); background:#fff; border-radius:6px; cursor:pointer; font:inherit; font-size:13px; }
+  .tabs button.on { background:#12204a; color:#fff; border-color:#12204a; }
+  .list { max-height:640px; overflow:auto; }
+  .li { padding:8px 10px; border:1px solid var(--line); border-radius:8px; margin-bottom:6px; cursor:pointer; }
+  .li:hover { border-color:var(--frozen); } .li.sel { background:#eef3ff; border-color:var(--frozen); }
+  .li .t { font-weight:600; font-size:13px; } .li .s { color:var(--muted); font-size:12px; }
+  .live { color:var(--bad); font-weight:700; }
+  button.act { font:inherit; border-radius:8px; border:0; padding:9px 12px; cursor:pointer; font-weight:600; width:100%; }
+  .act.red { background:var(--bad); color:#fff; } .act.blue { background:var(--frozen); color:#fff; } .act.ghost { background:#fff; border:1px solid var(--line); }
+  .act:disabled { opacity:.5; cursor:not-allowed; }
+  .muted { color:var(--muted); } .small { font-size:12px; }
+  .casehead { display:flex; gap:16px; align-items:flex-start; flex-wrap:wrap; margin-bottom:10px; }
+  .casehead .big { font-size:22px; font-weight:700; }
+  .clock { margin-left:auto; text-align:right; }
+  .clock .v { font-size:22px; font-weight:700; font-variant-numeric:tabular-nums; color:var(--bad); }
+  .pills { display:flex; gap:8px; flex-wrap:wrap; margin:6px 0 10px; }
+  .pill { padding:4px 10px; border-radius:999px; font-size:12px; font-weight:600; background:#f1f3f8; }
+  .pill.held { background:#fff1e6; color:var(--held); } .pill.frozen { background:#e6eeff; color:var(--frozen); } .pill.exit { background:#eef0f4; color:#3d465c; }
+  .stack { display:flex; height:10px; border-radius:5px; overflow:hidden; background:#eef0f4; margin-bottom:12px; }
+  .stack i { display:block; height:100%; }
+  .graph { overflow:auto; border:1px solid var(--line); border-radius:8px; background:#fbfcfe; max-height:620px; }
+  svg text { font-family:inherit; }
+  .node { cursor:pointer; } .node:hover rect { stroke-width:2.5; }
+  .legend { display:flex; gap:14px; font-size:12px; color:var(--muted); margin-top:8px; flex-wrap:wrap; }
+  .legend b { display:inline-block; width:12px; height:12px; border-radius:3px; vertical-align:-2px; margin-right:4px; border:1.5px solid; }
+  .bankrow { display:flex; justify-content:space-between; padding:6px 0; border-bottom:1px dashed var(--line); font-variant-numeric:tabular-nums; }
+  .kv { display:grid; grid-template-columns:1fr auto; gap:2px 10px; font-size:12px; font-variant-numeric:tabular-nums; }
+  .kv span:nth-child(odd) { color:var(--muted); }
+  .bar { height:6px; background:#eceff5; border-radius:3px; overflow:hidden; } .bar i { display:block; height:100%; }
+  .reason { padding:5px 0; border-bottom:1px dashed var(--line); font-size:13px; }
+  .empty { padding:80px 20px; text-align:center; color:var(--muted); }
+  .note { background:#fff8e6; border:1px solid #f0dca8; border-radius:8px; padding:8px 10px; font-size:12px; margin-bottom:10px; }
+  @media (max-width:1300px) { main { grid-template-columns:1fr; } .tiles { grid-template-columns:repeat(3,1fr); } }
+</style>
+</head>
+<body>
+<header>
+  <h1>🕸 KavachPay · Cross-bank Mule Trace</h1>
+  <span id="viewer"></span>
+  <div class="spacer"></div>
+  <a href="/" target="_blank">Analyst dashboard ↗</a> <a href="/app" target="_blank">Customer app ↗</a>
+</header>
+
+<section class="tiles">
+  <div class="tile"><div class="label">Banks sharing data</div><div class="value" id="tBanks">–</div><div class="sub">pseudonymised accounts</div></div>
+  <div class="tile"><div class="label">Accounts / payments</div><div class="value" id="tAcc">–</div><div class="sub" id="tPay"></div></div>
+  <div class="tile"><div class="label">Fraud reports</div><div class="value" id="tRep">–</div><div class="sub">victim complaints (NCRP / bank)</div></div>
+  <div class="tile"><div class="label">Likely mule accounts</div><div class="value" style="color:var(--bad)" id="tMules">–</div><div class="sub">graph score ≥ 60</div></div>
+  <div class="tile"><div class="label">Mule rings</div><div class="value" id="tRings">–</div><div class="sub">shared phones + layered flows</div></div>
+  <div class="tile"><div class="label">Frozen accounts</div><div class="value" style="color:var(--frozen)" id="tFrozen">–</div><div class="sub">freeze requests sent</div></div>
+  <div class="tile"><div class="label">Mules caught: shared vs one bank</div><div class="value"><span style="color:var(--ok)" id="tRecC">–</span> <span class="muted" style="font-size:15px">vs</span> <span id="tRecS">–</span></div><div class="sub">recall on synthetic data</div></div>
+</section>
+
+<main>
+  <section class="card">
+    <div class="tabs"><button id="tab-cases" class="on" onclick="tab('cases')">Reports</button><button id="tab-rings" onclick="tab('rings')">Rings</button><button id="tab-top" onclick="tab('top')">Top mules</button></div>
+    <div id="leftActions"></div>
+    <div class="list" id="left"></div>
+  </section>
+
+  <section class="card" id="center"><div class="empty">Pick a fraud report on the left — or press <b>⚡ Simulate a scam happening now</b> — to follow the money across banks.</div></section>
+
+  <section>
+    <div class="card" id="freeze"><h2>Freeze</h2><p class="muted small">Select a report to see which accounts still hold stolen money.</p></div>
+    <div class="card" id="detail" style="margin-top:16px"><h2>Account</h2><p class="muted small">Click any account in the trail, ring or list.</p></div>
+  </section>
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const inr = n => "₹" + Math.round(n).toLocaleString("en-IN");
+const short = n => n >= 1e7 ? `₹${(n / 1e7).toFixed(2)} Cr` : n >= 1e5 ? `₹${(n / 1e5).toFixed(1)} L` : inr(n);
+const ago = s => s < 60 ? `${s}s` : s < 3600 ? `${Math.floor(s / 60)}m ${s % 60}s` : s < 86400 ? `${Math.floor(s / 3600)}h ${Math.floor(s % 3600 / 60)}m` : `${Math.floor(s / 86400)}d ${Math.floor(s % 86400 / 3600)}h`;
+const KIND = { investment: "Investment scam", digital_arrest: "Digital arrest", task: "Task / part-time job scam",
+  portal_heist: "Corporate portal heist", live: "Scam in progress", kavachpay_payment: "KavachPay customer payment" };
+const CH = { ATM: "🏧 ATM cash", CRYPTO: "₿ Crypto", INTL: "🌐 Overseas" };
+const scoreColor = s => s >= 80 ? "var(--bad)" : s >= 60 ? "var(--held)" : s >= 40 ? "#b7791f" : "var(--ok)";
+let currentTab = "cases", selectedCase = null, lastTraceKey = "", trace = null, caseTimer = null, clockTimer = null;
+
+async function api(path, opts = {}) {
+  const r = await fetch(path, { headers: { "Content-Type": "application/json" }, ...opts });
+  const body = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(body.detail || r.statusText);
+  return body;
+}
+
+async function loadSummary() {
+  const s = await api("/api/network/summary");
+  $("viewer").textContent = `Viewing as ${s.viewer_bank} — other banks' accounts are pseudonymised`;
+  $("tBanks").textContent = s.banks; $("tAcc").textContent = s.accounts.toLocaleString("en-IN");
+  $("tPay").textContent = `${s.payments.toLocaleString("en-IN")} payments (72 h)`;
+  $("tRep").textContent = s.reports; $("tMules").textContent = s.flagged; $("tRings").textContent = s.rings; $("tFrozen").textContent = s.frozen;
+  const ev = s.evaluation;
+  if (ev) { $("tRecC").textContent = Math.round(ev.consortium.recall * 100) + "%"; $("tRecS").textContent = Math.round(ev.single_bank.recall * 100) + "%"; }
+}
+
+/* ---------------- left column ---------------- */
+async function tab(name) {
+  currentTab = name;
+  ["cases", "rings", "top"].forEach(n => $("tab-" + n).classList.toggle("on", n === name));
+  $("leftActions").innerHTML = name === "cases"
+    ? `<button class="act red" style="margin-bottom:10px" onclick="simulateLive()">⚡ Simulate a scam happening now</button>` : "";
+  if (name === "cases") {
+    const cases = await api("/api/network/cases");
+    const now = Date.now() / 1000;
+    $("left").innerHTML = cases.map(c => `<div class="li ${c.id === selectedCase ? "sel" : ""}" onclick="selectCase('${c.id}')">
+      <div class="t">${c.live ? '<span class="live">⚡ </span>' : ""}${esc(KIND[c.kind] || c.kind)} · ${short(c.amount)}</div>
+      <div class="s">${esc(c.victim)} · ${esc(c.victim_bank)} · ${ago(Math.round(now - c.ts))} ago</div></div>`).join("");
+  } else if (name === "rings") {
+    const rings = await api("/api/network/rings");
+    $("left").innerHTML = rings.map((r, i) => `<div class="li" onclick='showRing(${JSON.stringify(i)})'>
+      <div class="t">Ring ${r.id} · ${r.size} accounts · ${r.banks.length} banks</div>
+      <div class="s">avg score ${r.avg_score} · ${r.shared_devices} phone(s) · cashed out ${short(Object.values(r.cashed_out).reduce((a, b) => a + b, 0))}${r.frozen ? ` · ${r.frozen} frozen` : ""}</div></div>`).join("");
+    window._rings = rings;
+  } else {
+    const top = await api("/api/network/accounts/top?limit=60");
+    $("left").innerHTML = top.map(a => `<div class="li" onclick="showAccount('${a.id}')">
+      <div class="t" style="display:flex;justify-content:space-between"><span>${esc(a.label)}</span><span style="color:${scoreColor(a.score)}">${a.score}</span></div>
+      <div class="bar"><i style="width:${a.score}%;background:${scoreColor(a.score)}"></i></div>
+      <div class="s">${esc(a.reasons[0] || "")}${a.frozen ? " · 🧊 frozen" : ""}</div></div>`).join("");
+  }
+}
+
+async function simulateLive() {
+  const c = await api("/api/network/simulate_live", { method: "POST" });
+  await tab("cases"); selectCase(c.id); loadSummary();
+}
+
+/* ---------------- trail ---------------- */
+async function selectCase(id) {
+  selectedCase = id; lastTraceKey = "";
+  document.querySelectorAll("#left .li").forEach(el => el.classList.toggle("sel", el.getAttribute("onclick")?.includes(`'${id}'`)));
+  clearInterval(caseTimer); clearInterval(clockTimer);
+  await refreshTrace();
+  caseTimer = setInterval(refreshTrace, 3000);   // money keeps moving: re-trace live
+  clockTimer = setInterval(tickClock, 1000);
+}
+
+async function refreshTrace() {
+  if (!selectedCase) return;
+  trace = await api(`/api/network/cases/${selectedCase}/trace`);
+  trace._loaded = Date.now();
+  const key = JSON.stringify([trace.nodes, trace.edges.length, trace.summary]);
+  if (key === lastTraceKey) return;
+  lastTraceKey = key;
+  renderTrace(); renderFreeze();
+}
+
+function tickClock() {
+  if (!trace || !$("clock")) return;
+  const s = trace.elapsed_seconds + Math.round((Date.now() - trace._loaded) / 1000);
+  $("clock").textContent = ago(s);
+}
+
+function renderTrace() {
+  const c = trace.case, s = trace.summary;
+  const tot = s.stolen || 1;
+  const pct = v => (100 * v / tot).toFixed(1) + "%";
+  $("center").innerHTML = `
+    <div class="casehead">
+      <div><div class="muted small">${c.live ? '<span class="live">⚡ LIVE · </span>' : ""}${esc(KIND[c.kind] || c.kind)} · report ${esc(c.id)}</div>
+        <div class="big">${short(s.stolen)} stolen</div>
+        <div class="muted small">Victim: ${esc(c.victim_display.label)} (${esc(c.victim_display.bank)})</div></div>
+      <div class="clock"><div class="muted small">Money left the victim</div><div class="v" id="clock">${ago(trace.elapsed_seconds)}</div><div class="muted small">ago</div></div>
+    </div>
+    <div class="pills">
+      <span class="pill held">Still in mule accounts ${short(s.held)}</span>
+      <span class="pill frozen">Frozen ${short(s.frozen)}</span>
+      <span class="pill exit">Cashed out ${short(s.exited)}</span>
+      <span class="pill">${s.accounts_involved} accounts · ${s.banks_involved} banks · ${s.max_depth} layer(s)</span>
+    </div>
+    <div class="stack"><i style="width:${pct(s.frozen)};background:var(--frozen)"></i><i style="width:${pct(s.held)};background:var(--held)"></i><i style="width:${pct(s.exited)};background:#9aa3b5"></i></div>
+    <div class="graph">${graphSVG()}</div>
+    <div class="legend"><span><b style="background:#fdecec;border-color:var(--bad)"></b>Victim</span><span><b style="background:#fff4e5;border-color:var(--held)"></b>Still holds stolen money (freeze!)</span>
+      <span><b style="background:#e6f0ff;border-color:var(--frozen)"></b>Frozen</span><span><b style="background:#fff;border-color:#c8cfdc"></b>Passed it on</span>
+      <span><b style="background:#f1f1f4;border-color:var(--exit)"></b>Cash-out point</span><span>● red dot = mule score ≥ 60</span></div>`;
+}
+
+function graphSVG() {
+  const MAXROWS = 12, colW = 200, nodeW = 158, nodeH = 46, gap = 12, top = 34;
+  const nonExit = trace.nodes.filter(n => n.status !== "exit");
+  const maxD = Math.max(0, ...nonExit.map(n => n.depth));
+  const colOf = n => n.status === "exit" ? maxD + 1 : n.depth;
+  const cols = {};
+  trace.nodes.forEach(n => (cols[colOf(n)] ||= []).push(n));
+  const pos = {}, alias = {}, shown = [];
+  Object.entries(cols).forEach(([col, list]) => {
+    list.sort((a, b) => b.tainted_in - a.tainted_in);
+    list.forEach((n, i) => {
+      if (i < MAXROWS) { pos[n.id] = { x: 16 + col * colW, y: top + i * (nodeH + gap) }; shown.push(n); alias[n.id] = n.id; }
+      else {
+        const mid = "more-" + col;
+        if (!pos[mid]) { pos[mid] = { x: 16 + col * colW, y: top + MAXROWS * (nodeH + gap) }; shown.push({ id: mid, more: 0, amt: 0, status: "more" }); }
+        const m = shown.find(x => x.id === mid); m.more++; m.amt += n.tainted_in; alias[n.id] = mid;
+      }
+    });
+  });
+  const agg = {};
+  trace.edges.forEach(e => { const k = alias[e.src] + "|" + alias[e.dst]; agg[k] = (agg[k] || 0) + e.amount; });
+  const maxAmt = Math.max(1, ...Object.values(agg));
+  const nCols = maxD + 2, rows = Math.max(...Object.values(cols).map(l => Math.min(l.length, MAXROWS + 1)));
+  const W = 16 + nCols * colW, H = top + rows * (nodeH + gap) + 10;
+  const head = [...Array(nCols).keys()].map(c => `<text x="${16 + c * colW}" y="18" font-size="11" fill="#6b7485" font-weight="600">${
+    c === 0 ? "VICTIM" : c === nCols - 1 ? "CASH-OUT" : "LAYER " + c + " MULES"}</text>`).join("");
+  const edges = Object.entries(agg).map(([k, amt]) => {
+    const [s, d] = k.split("|"); const a = pos[s], b = pos[d]; if (!a || !b) return "";
+    const x1 = a.x + nodeW, y1 = a.y + nodeH / 2, x2 = b.x, y2 = b.y + nodeH / 2, mx = (x1 + x2) / 2;
+    const dn = trace.nodes.find(n => n.id === d);
+    const col = dn?.status === "exit" ? "#c0262d" : dn?.status === "frozen" ? "#1e4fd8" : "#8a94a8";
+    return `<path d="M${x1},${y1} C${mx},${y1} ${mx},${y2} ${x2},${y2}" fill="none" stroke="${col}" stroke-opacity=".5" stroke-width="${(1 + 6 * Math.sqrt(amt / maxAmt)).toFixed(1)}"><title>${short(amt)}</title></path>`;
+  }).join("");
+  const STY = { victim: ["#fdecec", "#c0262d"], held: ["#fff4e5", "#d9531e"], frozen: ["#e6f0ff", "#1e4fd8"],
+    exit: ["#f1f1f4", "#6b7485"], passed: ["#ffffff", "#c8cfdc"], more: ["#f6f7fb", "#c8cfdc"] };
+  const nodes = shown.map(n => {
+    const p = pos[n.id], [fill, stroke] = STY[n.status];
+    if (n.status === "more") return `<g><rect x="${p.x}" y="${p.y}" width="${nodeW}" height="${nodeH}" rx="8" fill="${fill}" stroke="${stroke}" stroke-dasharray="4 3"/>
+      <text x="${p.x + 10}" y="${p.y + 19}" font-size="12" font-weight="600">+${n.more} more accounts</text><text x="${p.x + 10}" y="${p.y + 36}" font-size="11" fill="#6b7485">${short(n.amt)} received</text></g>`;
+    const label = n.label.length > 22 ? n.label.slice(0, 21) + "…" : n.label;
+    const line2 = n.status === "victim" ? `sent ${short(n.tainted_out)}` : n.status === "exit" ? `${CH[n.channel] || n.channel} ${short(n.tainted_in)}`
+      : n.status === "frozen" ? `🧊 frozen ${short(n.held)}` : n.held > 0.5 ? `holds ${short(n.held)} of ${short(n.tainted_in)}` : `passed on ${short(n.tainted_out)}`;
+    const dot = n.score >= 60 ? `<circle cx="${p.x + nodeW - 9}" cy="${p.y + 9}" r="5" fill="#c0262d"><title>mule score ${n.score}</title></circle>` : "";
+    return `<g class="node" onclick="showAccount('${n.id}')"><rect x="${p.x}" y="${p.y}" width="${nodeW}" height="${nodeH}" rx="8" fill="${fill}" stroke="${stroke}" stroke-width="1.5"/>
+      <text x="${p.x + 10}" y="${p.y + 19}" font-size="12" font-weight="600">${esc(label)}</text>
+      <text x="${p.x + 10}" y="${p.y + 36}" font-size="11" fill="#3d465c">${esc(line2)}</text>${dot}</g>`;
+  }).join("");
+  return `<svg width="${W}" height="${H}" xmlns="http://www.w3.org/2000/svg">${head}${edges}${nodes}</svg>`;
+}
+
+/* ---------------- freeze panel ---------------- */
+function renderFreeze() {
+  const s = trace.summary;
+  const ids = s.held_by_bank.flatMap(b => b.accounts.map(a => a.id));
+  $("freeze").innerHTML = `<h2>Freeze — golden hour</h2>
+    ${s.held > 0 ? `<p class="small" style="margin-top:0"><b>${short(s.held)}</b> is still sitting in <b>${ids.length}</b> account(s) at <b>${s.held_by_bank.length}</b> bank(s). Freeze it before it's cashed out.</p>
+      ${s.held_by_bank.map(b => `<div class="bankrow"><span>${esc(b.bank)} <span class="muted small">· ${b.accounts.length} acct</span></span><b>${short(b.amount)}</b></div>`).join("")}
+      <button class="act blue" style="margin-top:12px" onclick='freeze(${JSON.stringify(ids)})'>🧊 Send freeze requests to ${s.held_by_bank.length} bank(s)</button>`
+    : `<p class="small muted" style="margin-top:0">Nothing left to freeze in this trail.</p>`}
+    ${s.frozen > 0 ? `<p class="small" style="color:var(--frozen);font-weight:600">🧊 ${short(s.frozen)} frozen — recoverable for the victim.</p>` : ""}
+    ${s.exited > 0 ? `<h2 style="margin-top:14px">Already cashed out</h2>${Object.entries(s.exited_by_channel).map(([k, v]) =>
+      `<div class="bankrow"><span>${CH[k] || k}</span><b>${short(v)}</b></div>`).join("")}` : ""}`;
+}
+
+async function freeze(ids) {
+  const r = await api("/api/network/freeze", { method: "POST", body: JSON.stringify({ account_ids: ids }) });
+  lastTraceKey = ""; await refreshTrace(); loadSummary();
+  if (r.flagged_payees.length) alert(`Frozen. ${r.flagged_payees.length} of these accounts are KavachPay payees and are now on our suspect list — the risk engine will block further payments to them.`);
+}
+
+/* ---------------- detail panel ---------------- */
+async function showAccount(id) {
+  if (id.startsWith("more-")) return;
+  const a = await api(`/api/network/accounts/${id}`);
+  const f = a.features;
+  const fmtTs = ts => new Date(ts * 1000).toLocaleString("en-IN", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" });
+  $("detail").innerHTML = `<h2>Account</h2>
+    <div style="display:flex;justify-content:space-between;align-items:center"><b style="font-size:16px">${esc(a.label)}</b>${a.frozen ? '<span class="pill frozen">🧊 frozen</span>' : ""}</div>
+    <div class="muted small">${esc(a.bank)}${a.ring ? ` · member of ring ${a.ring}` : ""}${a.own_bank ? " · our customer" : ""}</div>
+    ${a.score != null ? `<div style="margin:10px 0 4px;display:flex;justify-content:space-between"><span>Mule score</span><b style="color:${scoreColor(a.score)}">${a.score}/100</b></div>
+      <div class="bar"><i style="width:${a.score}%;background:${scoreColor(a.score)}"></i></div>
+      ${a.reasons.length ? a.reasons.map(r => `<div class="reason">${esc(r)}</div>`).join("") : '<p class="small muted">No mule signals.</p>'}` : ""}
+    ${f ? `<h2 style="margin-top:14px">Signals</h2><div class="kv">
+      <span>Account age</span><span>${f.account_age_days} days</span><span>Different senders</span><span>${f.unique_senders}</span>
+      <span>Received / sent</span><span>${short(f.total_in)} / ${short(f.total_out)}</span><span>Pass-through</span><span>${Math.round(f.passthrough * 100)}%</span>
+      <span>Typical time money stays</span><span>${f.median_dwell_min == null ? "—" : f.median_dwell_min + " min"}</span>
+      <span>Cashed out share</span><span>${Math.round(f.exit_share * 100)}%</span><span>From reported fraud</span><span>${Math.round(f.fraud_inflow_share * 100)}%</span>
+      <span>Phone shared with</span><span>${f.shared_device_accounts} other acct(s)</span></div>` : ""}
+    ${a.kind !== "exit" && !a.frozen && a.score != null ? `<button class="act blue" style="margin-top:12px" onclick='freeze(["${a.id}"]).then(() => showAccount("${a.id}"))'>🧊 Freeze this account</button>` : ""}
+    <h2 style="margin-top:14px">Recent money in</h2>${a.incoming.slice(-6).reverse().map(e => `<div class="bankrow small"><span>${fmtTs(e.ts)} · ${esc(e.src.label)}</span><span>${short(e.amount)}</span></div>`).join("") || '<p class="small muted">—</p>'}
+    <h2 style="margin-top:14px">Recent money out</h2>${a.outgoing.slice(-6).reverse().map(e => `<div class="bankrow small"><span>${fmtTs(e.ts)} · ${esc(e.dst.label)}</span><span>${short(e.amount)}</span></div>`).join("") || '<p class="small muted">—</p>'}`;
+}
+
+function showRing(i) {
+  const r = window._rings[i];
+  $("detail").innerHTML = `<h2>Ring ${r.id}</h2>
+    <p class="small" style="margin-top:0">${r.size} accounts across <b>${r.banks.length} banks</b> (${r.banks.map(esc).join(", ")}), using ${r.shared_devices} phone(s).
+    Received ${short(r.total_in)}; cashed out ${Object.entries(r.cashed_out).map(([k, v]) => `${CH[k] || k} ${short(v)}`).join(", ") || "nothing yet"}.</p>
+    ${r.members.map(m => `<div class="li" onclick="showAccount('${m.id}')"><div class="t" style="display:flex;justify-content:space-between"><span>${esc(m.label)}${m.frozen ? " 🧊" : ""}</span><span style="color:${scoreColor(m.score)}">${m.score}</span></div></div>`).join("")}
+    ${r.members.some(m => !m.frozen) ? `<button class="act blue" style="margin-top:8px" onclick='freeze(${JSON.stringify(r.members.filter(m => !m.frozen).map(m => m.id))}).then(() => tab("rings"))'>🧊 Freeze the whole ring (${r.members.filter(m => !m.frozen).length})</button>` : ""}`;
+}
+
+/* ---------------- boot ---------------- */
+async function init() {
+  await loadSummary();
+  await tab("cases");
+  const p = new URLSearchParams(location.search);
+  if (p.get("case")) selectCase(p.get("case"));
+  else if (p.get("txn")) {
+    try {
+      const r = await api(`/api/network/txn/${p.get("txn")}`);
+      if (r.case_id) selectCase(r.case_id);
+      else { $("center").innerHTML = `<div class="note">${esc(r.message)}</div>`; showAccount(r.account_id); }
+    } catch (e) { $("center").innerHTML = `<div class="empty">${esc(e.message)}</div>`; }
+  }
+  setInterval(() => { loadSummary(); if (currentTab === "cases") tab("cases"); }, 10000);
+}
+init();
+</script>
+</body>
+</html>

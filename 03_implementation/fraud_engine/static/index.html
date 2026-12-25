@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>KavachPay — Real-Time Fraud Risk Engine</title>
+<style>
+  :root {
+    --bg: #f4f6fa; --card: #fff; --ink: #1b2333; --muted: #6b7485; --line: #e3e7ef;
+    --allow: #1f8a4c; --step: #b7791f; --hold: #d9531e; --block: #c0262d; --accent: #1e4fd8;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--ink); }
+  header { background: #12204a; color: #fff; padding: 14px 24px; display: flex; align-items: center; gap: 14px; }
+  header h1 { font-size: 18px; margin: 0; font-weight: 650; }
+  header span { color: #b9c4e6; font-size: 13px; }
+  header .spacer { flex: 1; }
+  header button { background: transparent; color: #cdd6f2; border: 1px solid #3b4a7a; }
+  main { padding: 18px 24px; display: grid; gap: 16px; grid-template-columns: 300px 1fr 380px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; }
+  .card h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin: 0 0 10px; font-weight: 600; }
+  .tiles { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(7, 1fr); gap: 12px; }
+  .tile { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; }
+  .tile .label { color: var(--muted); font-size: 12px; }
+  .tile .value { font-size: 22px; font-weight: 650; margin-top: 2px; font-variant-numeric: tabular-nums; }
+  button { font: inherit; border-radius: 7px; border: 1px solid var(--line); background: #fff; padding: 7px 10px; cursor: pointer; }
+  button:hover { border-color: var(--accent); }
+  .scen { display: block; width: 100%; text-align: left; margin-bottom: 8px; }
+  .scen b { display: block; font-size: 13px; }
+  .scen small { color: var(--muted); font-size: 12px; }
+  .scen.fraud b::before { content: "⚠ "; color: var(--block); }
+  .scen.legit b::before { content: "✓ "; color: var(--allow); }
+  label { display: block; font-size: 12px; color: var(--muted); margin: 8px 0 3px; }
+  select, input[type=number] { width: 100%; padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; font: inherit; }
+  .check { display: flex; gap: 6px; align-items: center; color: var(--ink); font-size: 13px; }
+  .primary { background: var(--accent); color: #fff; border-color: var(--accent); width: 100%; margin-top: 12px; }
+  table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+  th { text-align: left; font-size: 12px; color: var(--muted); font-weight: 600; padding: 6px 8px; border-bottom: 1px solid var(--line); }
+  td { padding: 7px 8px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+  tbody tr { cursor: pointer; }
+  tbody tr:hover { background: #f0f4ff; }
+  tbody tr.sel { background: #e6edff; }
+  .num { text-align: right; }
+  .feed { max-height: 640px; overflow: auto; }
+  .pill { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 11px; font-weight: 650; color: #fff; }
+  .ALLOW { background: var(--allow); } .STEP_UP { background: var(--step); } .HOLD { background: var(--hold); } .BLOCK { background: var(--block); } .STOPPED { background: #4a1f6b; }
+  .bar { width: 70px; height: 6px; background: #eceff5; border-radius: 3px; display: inline-block; vertical-align: middle; margin-right: 6px; }
+  .bar i { display: block; height: 100%; border-radius: 3px; }
+  .gauge { font-size: 44px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .gauge small { font-size: 16px; color: var(--muted); font-weight: 500; }
+  .action { background: #f7f8fb; border-left: 4px solid var(--accent); padding: 8px 10px; border-radius: 4px; margin: 10px 0; }
+  .reason { display: flex; gap: 8px; padding: 6px 0; border-bottom: 1px dashed var(--line); }
+  .reason .pts { min-width: 34px; font-weight: 650; text-align: right; font-variant-numeric: tabular-nums; }
+  .sev-critical, .sev-high { color: var(--block); } .sev-medium { color: var(--hold); } .sev-low { color: var(--step); }
+  .kv { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; font-size: 12px; font-variant-numeric: tabular-nums; }
+  .kv span:nth-child(odd) { color: var(--muted); }
+  .muted { color: var(--muted); }
+  .row { display: flex; gap: 8px; margin-top: 10px; }
+  .row button { flex: 1; }
+  .auto { display: flex; align-items: center; gap: 8px; margin-top: 6px; }
+  @media (max-width: 1200px) { main { grid-template-columns: 1fr; } .tiles { grid-template-columns: repeat(3, 1fr); } }
+</style>
+</head>
+<body>
+<header>
+  <h1>🛡 KavachPay</h1><span>Real-time transaction fraud risk engine · prototype</span>
+  <div class="spacer"></div>
+  <span id="modelInfo"></span>
+  <a href="/trace" target="_blank" style="color:#fff;margin-right:8px">🕸 Mule trace ↗</a>
+  <a href="/app" target="_blank" style="color:#fff;margin-right:8px">📱 Open customer app ↗</a>
+  <button onclick="resetHistory()">Clear history</button>
+</header>
+
+<main>
+  <section class="tiles">
+    <div class="tile"><div class="label">Transactions scored</div><div class="value" id="tTotal">0</div></div>
+    <div class="tile"><div class="label">Allowed</div><div class="value" style="color:var(--allow)" id="tAllow">0</div></div>
+    <div class="tile"><div class="label">Step-up verification</div><div class="value" style="color:var(--step)" id="tStep">0</div></div>
+    <div class="tile"><div class="label">Held</div><div class="value" style="color:var(--hold)" id="tHold">0</div></div>
+    <div class="tile"><div class="label">Blocked</div><div class="value" style="color:var(--block)" id="tBlock">0</div></div>
+    <div class="tile"><div class="label">Money stopped (held + blocked)</div><div class="value" id="tStopped">₹0</div></div>
+    <div class="tile"><div class="label">Accounts with Stop Switch ON</div><div class="value" style="color:#4a1f6b" id="tAccStop">0</div></div>
+  </section>
+
+  <section>
+    <div class="card">
+      <h2>Simulate a scenario</h2>
+      <div id="scenarios"></div>
+      <div class="auto"><input type="checkbox" id="autoStream"><label for="autoStream" class="check" style="margin:0">Auto-stream mixed traffic</label></div>
+    </div>
+    <div class="card" style="margin-top:16px">
+      <h2>Custom transaction</h2>
+      <label>Customer</label><select id="fCustomer"></select>
+      <label>Beneficiary</label><select id="fBenef"></select>
+      <label>Amount (₹)</label><input type="number" id="fAmount" value="250000" min="1">
+      <label>Hour of day (0–23)</label><input type="number" id="fHour" value="14" min="0" max="23">
+      <label class="check"><input type="checkbox" id="fDevice"> From a new / unknown device</label>
+      <label class="check"><input type="checkbox" id="fCall"> Customer is on an active call</label>
+      <button class="primary" onclick="submitCustom()">Score transaction</button>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>Live transaction feed</h2>
+    <div class="feed">
+      <table>
+        <thead><tr><th>#</th><th>Time</th><th>Customer</th><th>Beneficiary</th><th class="num">Amount</th><th>Risk</th><th>Decision</th><th>Case</th></tr></thead>
+        <tbody id="feed"><tr><td colspan="8" class="muted">No transactions yet — run a scenario on the left.</td></tr></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="card" id="detail">
+    <h2>Transaction detail</h2>
+    <p class="muted">Select a transaction to see its risk score, reasons and recommended action.</p>
+  </section>
+</main>
+
+<script>
+const inr = n => "₹" + Math.round(n).toLocaleString("en-IN");
+const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const color = s => s >= 80 ? "var(--block)" : s >= 60 ? "var(--hold)" : s >= 30 ? "var(--step)" : "var(--allow)";
+const FRAUD = new Set(["digital_arrest", "account_takeover", "mule_inflow", "portal_heist"]);
+const LABELS = { normal: "Normal payment", big_legit: "Genuine big purchase", digital_arrest: "Digital arrest scam",
+  account_takeover: "Account takeover (fake APK)", mule_inflow: "Mule account inflow", portal_heist: "Corporate portal heist" };
+let selected = null, customers = [], benefs = [];
+
+async function api(path, opts = {}) {
+  const r = await fetch(path, { headers: { "Content-Type": "application/json" }, ...opts });
+  if (!r.ok) throw new Error(await r.text());
+  return r.json();
+}
+
+async function init() {
+  const scen = await api("/api/scenarios");
+  document.getElementById("scenarios").innerHTML = Object.entries(scen).map(([k, v]) =>
+    `<button class="scen ${FRAUD.has(k) ? "fraud" : "legit"}" onclick="simulate('${k}')"><b>${esc(LABELS[k] || k)}</b><small>${esc(v)}</small></button>`).join("");
+  const m = await api("/api/model");
+  document.getElementById("modelInfo").textContent = `Model AUC ${m.roc_auc} · recall ${(m.recall*100).toFixed(1)}% · FPR ${(m.false_positive_rate*100).toFixed(2)}% (synthetic test set)`;
+  await loadEntities();
+  refresh();
+  setInterval(refresh, 2000);
+  setInterval(() => { if (document.getElementById("autoStream").checked) autoTick(); }, 1500);
+}
+
+async function loadEntities() {
+  customers = await api("/api/customers");
+  benefs = await api("/api/beneficiaries");
+  const fc = document.getElementById("fCustomer");
+  fc.innerHTML = customers.map(c => `<option value="${c.id}">${esc(c.name)} (${c.kind}, avg ${inr(c.avg_amount)})</option>`).join("");
+  fc.onchange = fillBenefs;
+  fillBenefs();
+}
+
+function fillBenefs() {
+  const c = customers.find(x => x.id === document.getElementById("fCustomer").value);
+  const known = new Set(c.known_beneficiaries);
+  const opt = b => `<option value="${b.id}">${esc(b.name)} · ${esc(b.bank)} · ${b.account_age_days}d old${b.flagged ? " · FLAGGED" : ""}</option>`;
+  document.getElementById("fBenef").innerHTML =
+    `<optgroup label="Saved payees">${benefs.filter(b => known.has(b.id)).map(opt).join("")}</optgroup>` +
+    `<optgroup label="New payee — suspicious (demo)">${benefs.filter(b => b.kind === "mule" && !known.has(b.id)).map(opt).join("")}</optgroup>` +
+    `<optgroup label="New payee — ordinary">${benefs.filter(b => b.kind !== "mule" && !known.has(b.id)).slice(0, 30).map(opt).join("")}</optgroup>`;
+}
+
+async function simulate(s) {
+  const res = await api(`/api/simulate/${s}`, { method: "POST" });
+  selected = res[res.length - 1].id;
+  await refresh();
+  if (s === "portal_heist" || s === "mule_inflow") loadEntities();
+}
+
+function autoTick() {
+  const r = Math.random();
+  const s = r < 0.75 ? "normal" : r < 0.82 ? "big_legit" : r < 0.88 ? "mule_inflow" : r < 0.93 ? "digital_arrest" : r < 0.98 ? "account_takeover" : "portal_heist";
+  api(`/api/simulate/${s}`, { method: "POST" }).then(refresh);
+}
+
+async function submitCustom() {
+  const body = {
+    customer_id: document.getElementById("fCustomer").value,
+    beneficiary_id: document.getElementById("fBenef").value,
+    amount: +document.getElementById("fAmount").value,
+    hour: +document.getElementById("fHour").value,
+    on_call: document.getElementById("fCall").checked,
+    scenario: "manual",
+  };
+  if (document.getElementById("fDevice").checked) body.device_id = "dev-unknown-" + Math.floor(Math.random() * 1e4);
+  try {
+    const res = await api("/api/score", { method: "POST", body: JSON.stringify(body) });
+    selected = res.id; await refresh(); loadEntities();
+  } catch (e) { alert("Error: " + e.message); }
+}
+
+async function refresh() {
+  const [st, txns] = await Promise.all([api("/api/stats"), api("/api/transactions?limit=100")]);
+  const by = st.by_decision, n = d => (by[d] || {}).count || 0;
+  tTotal.textContent = st.total; tAccStop.textContent = st.accounts_stopped ?? 0; tAllow.textContent = n("ALLOW"); tStep.textContent = n("STEP_UP");
+  tHold.textContent = n("HOLD"); tBlock.textContent = n("BLOCK"); tStopped.textContent = inr(st.amount_stopped);
+  if (!txns.length) { feed.innerHTML = `<tr><td colspan="8" class="muted">No transactions yet — run a scenario on the left.</td></tr>`; return; }
+  feed.innerHTML = txns.map(t => `
+    <tr class="${t.id === selected ? "sel" : ""}" onclick="select_(${t.id})">
+      <td class="muted">${t.id}</td><td>${t.time}</td><td>${esc(t.customer_name)}</td>
+      <td>${esc(t.beneficiary_name)} <span class="muted">${esc(t.beneficiary_bank)}</span></td>
+      <td class="num">${inr(t.amount)}</td>
+      <td><span class="bar"><i style="width:${t.score}%;background:${color(t.score)}"></i></span>${t.score}</td>
+      <td><span class="pill ${t.decision}">${t.decision.replace("_", "-")}</span></td>
+      <td class="muted">${t.status.replaceAll("_", " ").toLowerCase()}</td>
+    </tr>`).join("");
+  if (selected) showDetail(txns.find(t => t.id === selected));
+}
+
+function select_(id) { selected = id; refresh(); }
+
+function showDetail(t) {
+  if (!t) return;
+  if (t.decision === "STOPPED") {
+    detail.innerHTML = `<h2>Transaction #${t.id}</h2>
+      <div class="kv" style="margin-bottom:8px"><span>Customer</span><span>${esc(t.customer_name)}</span>
+      <span>Beneficiary</span><span>${esc(t.beneficiary_name)} (${esc(t.beneficiary_bank)})</span><span>Amount</span><span>${inr(t.amount)}</span></div>
+      <div class="gauge" style="color:#4a1f6b">⛔ <span class="pill STOPPED" style="font-size:13px;vertical-align:middle">STOPPED</span></div>
+      <div class="action"><b>${esc(t.reasons[0]?.text || "")}</b><br>${esc(t.recommended_action)} Not scored.</div>`;
+    return;
+  }
+  const f = t.features;
+  const feat = [
+    ["Amount vs customer avg", f.amount_ratio + "x"], ["New beneficiary", f.is_new_beneficiary ? "Yes" : "No"],
+    ["New device", f.new_device ? "Yes" : "No"], ["On active call", f.on_active_call ? "Yes" : "No"],
+    ["Unusual hour", f.odd_hour ? "Yes" : "No"], ["Beneficiary account age", f.benef_account_age_days + " days"],
+    ["Beneficiary senders (24h)", f.benef_unique_senders_24h], ["Beneficiary pass-through", Math.round(f.benef_passthrough_ratio * 100) + "%"],
+    ["On suspect registry", f.benef_flagged ? "Yes" : "No"], ["Customer txns (1h)", f.sender_txns_1h],
+    ["New payees (24h)", f.sender_new_benef_24h],
+  ];
+  detail.innerHTML = `
+    <h2>Transaction #${t.id} · ${esc(LABELS[t.scenario] || t.scenario)}</h2>
+    <div class="kv" style="margin-bottom:8px">
+      <span>Customer</span><span>${esc(t.customer_name)}</span>
+      <span>Beneficiary</span><span>${esc(t.beneficiary_name)} (${esc(t.beneficiary_bank)})</span>
+      <span>Amount</span><span>${inr(t.amount)}</span>
+    </div>
+    <div class="gauge" style="color:${color(t.score)}">${t.score}<small>/100</small> <span class="pill ${t.decision}" style="font-size:13px;vertical-align:middle">${t.decision.replace("_", "-")}</span></div>
+    <div class="muted" style="font-size:12px">ML probability ${(t.ml_probability * 100).toFixed(1)}% · rule score ${t.rule_score}</div>
+    <div class="action"><b>Recommended action:</b> ${esc(t.recommended_action)}</div>
+    <h2 style="margin-top:14px">Why</h2>
+    ${t.reasons.length ? t.reasons.map(r => `<div class="reason"><span class="pts sev-${r.severity}">+${r.points}</span><span>${esc(r.text)}</span></div>`).join("") : `<p class="muted">No risk signals — matches this customer's normal behaviour.</p>`}
+    <h2 style="margin-top:14px">Signals</h2>
+    <div class="kv">${feat.map(([k, v]) => `<span>${k}</span><span>${v}</span>`).join("")}</div>
+    ${t.warning ? `<h2 style="margin-top:14px">Customer warning shown</h2>
+      <div><b>${esc(t.warning.en.title)}</b> <span class="muted">(${esc(t.warning.pattern.replaceAll("_", " "))})</span></div>
+      ${t.customer_answers ? `<div class="kv" style="margin-top:6px">${Object.entries(t.customer_answers).map(([k, v]) =>
+        `<span>${esc(k.replace("q_", ""))}</span><span style="color:${v ? "var(--block)" : "var(--allow)"}">${v ? "YES" : "no"}</span>`).join("")}</div>` : ""}
+      ${t.customer_action ? `<div class="muted" style="margin-top:4px">Customer action: <b>${esc(t.customer_action)}</b></div>` : ""}` : ""}
+    ${t.trusted_approval ? `<h2 style="margin-top:14px">Trusted person</h2>
+      <div>${esc(t.trusted_approval.tp_name)} (${esc(t.trusted_approval.tp_relation)}) —
+      <b>${t.trusted_approval.kind === "ALERT" ? "alerted about the block" : esc(t.trusted_approval.status.toLowerCase())}</b></div>` : ""}
+    <a href="/trace?txn=${t.id}" target="_blank" style="display:inline-block;margin-top:12px;font-weight:600">🔎 Trace where this money went (cross-bank) ↗</a>
+    <h2 style="margin-top:14px">Investigation</h2>
+    <div class="muted">Status: <b>${t.status.replaceAll("_", " ")}</b>${t.analyst_note ? " — " + esc(t.analyst_note) : ""}</div>
+    <div class="row">
+      <button onclick="resolve(${t.id}, 'CONFIRMED_FRAUD')">Confirm fraud</button>
+      <button onclick="resolve(${t.id}, 'FALSE_POSITIVE')">False positive</button>
+    </div>`;
+}
+
+async function resolve(id, status) {
+  const note = prompt("Analyst note (optional):") || "";
+  await api(`/api/transactions/${id}/resolve`, { method: "POST", body: JSON.stringify({ status, note }) });
+  refresh();
+}
+
+async function resetHistory() {
+  if (!confirm("Clear the whole transaction history?")) return;
+  await api("/api/reset", { method: "POST" }); selected = null; refresh();
+}
+
+init();
+</script>
+</body>
+</html>

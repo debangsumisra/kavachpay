@@ -1,0 +1,10 @@
+__pycache__/
+.pytest_cache/
+*.pyc
+.venv/
+venv/
+# generated at runtime
+03_implementation/fraud_engine/data/
+03_implementation/fraud_engine/model/
+*.db
+*.joblib
