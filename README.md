@@ -15,6 +15,7 @@ A working prototype of five protections against the cyber-fraud patterns hitting
 - `01_research/` — research brief on current threats to Indian banking (with sources)
 - `02_solution_design/` — one design document per layer
 - `03_implementation/fraud_engine/` — the FastAPI app, dashboards and tests (see its README for the demo scripts)
+- `04_pitch_deck/KavachPay_pitch_deck.pdf` — 15-slide pitch deck for bank / RBI officials
 
 ## Quick start
 ```bash
